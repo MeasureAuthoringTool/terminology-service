@@ -20,11 +20,11 @@ public interface ValueSetExpansionRepository extends MongoRepository<MadieValueS
 
   default Optional<MadieValueSet> findByUrlAndVersionOrNull(String url, String version) {
     if (version == null) {
-      return findFirstByUrl(
+      return findFirstByUrlAndUnavailableFalse(
           url, Sort.by(Sort.Order.by("version").with(Sort.Direction.DESC).nullsFirst()));
     }
     return findByUrlAndVersion(url, version);
   }
 
-  Optional<MadieValueSet> findFirstByUrl(String url, Sort sort);
+  Optional<MadieValueSet> findFirstByUrlAndUnavailableFalse(String url, Sort sort);
 }

@@ -3,9 +3,11 @@ package gov.cms.madie.terminology.service;
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.DataFormatException;
 import gov.cms.madie.terminology.dto.ValueSetDisplayForAdmin;
+import gov.cms.madie.terminology.dto.ValueSetsSearchCriteria;
 import gov.cms.madie.terminology.exceptions.*;
 import gov.cms.madie.terminology.models.CodeSystem;
 import gov.cms.madie.terminology.models.MadieValueSet;
+import gov.cms.madie.terminology.models.UmlsUser;
 import gov.cms.madie.terminology.models.ValueSetError;
 import gov.cms.madie.terminology.repositories.CodeSystemRepository;
 import gov.cms.madie.terminology.repositories.ValueSetExpansionRepository;
@@ -48,6 +50,7 @@ public class ValueSetExpansionService {
   private final TxTerminologyServiceWebClient txTerminologyServiceWebClient;
   private final FhirContext fhirContext;
   private final FhirTerminologyServiceWebClient fhirTerminologyServiceWebClient; // VSAC client
+  private final FhirTerminologyService fhirTerminologyService;
 
   @Value("${code-system-refresh-task.terminology-key}")
   String systemVsacApiKey;
@@ -469,15 +472,49 @@ public class ValueSetExpansionService {
   }
 
   public MadieValueSet getValueSet(String url, String version) {
-    MadieValueSet valueSet =
-        vseRepo
-            .findByUrlAndVersionOrNull(url, version)
-            .orElseThrow(
-                () ->
-                    new ValueSetNotFoundException(
-                        String.format("ValueSet not found for url: %s version: %s", url, version)));
-    log.info("Successfully retrieved ValueSet with url: [{}] version: [{}]", url, version);
-    return valueSet;
+    if (isVsacUrl(url)) {
+      log.info("Retrieving the ValueSet with url: [{}] version: [{}] from VSAC", url, version);
+      return fetchValueSetFromVsac(url, version);
+    } else {
+      log.info("Retrieving the ValueSet with url: [{}] version: [{}] from VSES", url, version);
+      return vseRepo
+          .findByUrlAndVersionOrNull(url, version)
+          .orElseGet(() -> buildMadieValueSet(url, version, null, ValueSetError.NOT_FOUND));
+    }
+  }
+
+  private boolean isVsacUrl(String url) {
+    return url != null && url.startsWith(VSAC_URL_PREFIX);
+  }
+
+  private MadieValueSet buildMadieValueSet(
+      String url, String version, ValueSet valueSet, ValueSetError error) {
+    return MadieValueSet.builder()
+        .url(url)
+        .version(version)
+        .valueSet(
+            valueSet != null ? fhirContext.newJsonParser().encodeResourceToString(valueSet) : null)
+        .error(error)
+        .lastUpdated(Instant.now())
+        .build();
+  }
+
+  private MadieValueSet fetchValueSetFromVsac(String url, String version) {
+    List<ValueSet> valueSets =
+        fhirTerminologyService.getValueSets(
+            ValueSetsSearchCriteria.builder()
+                .valueSetParams(
+                    List.of(
+                        ValueSetsSearchCriteria.ValueSetParams.builder()
+                            .url(url)
+                            .version(version)
+                            .build()))
+                .build(),
+            UmlsUser.builder().apiKey(systemVsacApiKey).build());
+    if (valueSets.isEmpty()) {
+      return buildMadieValueSet(url, version, null, ValueSetError.NOT_FOUND);
+    }
+    return buildMadieValueSet(url, version, valueSets.get(0), null);
   }
 
   public List<CodeSystem> getCodeSystem(String url, Integer count) {

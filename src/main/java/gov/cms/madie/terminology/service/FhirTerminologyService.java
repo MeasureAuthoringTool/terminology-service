@@ -117,8 +117,9 @@ public class FhirTerminologyService {
 
   /**
    * Resolves every value set to a VSAC canonical url. A provided url must be a valid VSAC ValueSet
-   * url without a version, and only when no url is provided is it derived from the OID. Duplicates
-   * are dropped so each batch response entry lines up by index with the params that requested it.
+   * url without a version, and only when no url is provided is it derived from the OID. {@code
+   * valueSetVersion} is optional. Duplicate params are dropped so each batch response entry lines
+   * up by index with the params that requested it.
    */
   private static ValueSetsSearchCriteria normalizeValueSetParams(
       ValueSetsSearchCriteria valueSetsSearchCriteria) {
@@ -132,6 +133,7 @@ public class FhirTerminologyService {
             ValueSetsSearchCriteria.ValueSetParams.builder()
                 .oid(StringUtils.substringAfterLast(url, "/"))
                 .url(url)
+                .version(StringUtils.trimToNull(valueSetParams.get(i).getVersion()))
                 .build());
       }
     }
