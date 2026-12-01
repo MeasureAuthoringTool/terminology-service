@@ -20,10 +20,13 @@ public class ValueSetController {
   private final ValueSetExpansionService valueSetExpansionService;
 
   /**
-   * This API fetches the value set expansion for a given URL and version.
+   * Retrieves the expansion for the value set identified by its URL and, optionally, version.
    *
-   * @param url value set url
-   * @param version value set version
+   * <p>Primarily used to retrieve value set expansions referenced by an Implementation Guide (IG).
+   *
+   * @param url value set URL
+   * @param version optional value set version
+   * @return HTTP 200 response containing the expansion and error if any
    */
   @GetMapping(path = "/value-set/expand", produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<MadieValueSetDto> expandValueSets(
