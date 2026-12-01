@@ -54,7 +54,7 @@ public class ValueSetExpansionService {
 
   public List<String> getImplementationGuides() {
     try {
-      return implementationGuideManager.getImplementationGuides();
+      return implementationGuideManager.getImplementationGuideNames();
     } catch (Exception e) {
       log.error("Unable to retrieve loaded implementation guides.", e);
     }
@@ -154,6 +154,7 @@ public class ValueSetExpansionService {
         .lastUpdated(valueSet.getLastUpdated())
         .manuallyModified(valueSet.isManuallyModified())
         .unavailable(valueSet.isUnavailable())
+        .error(valueSet.getError())
         .valueSet(valueSet.getValueSet())
         .build();
   }
