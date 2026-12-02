@@ -1,6 +1,7 @@
 package gov.cms.madie.terminology.repositories;
 
 import gov.cms.madie.terminology.models.MadieValueSet;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -19,7 +20,7 @@ public interface ValueSetExpansionRepository extends MongoRepository<MadieValueS
   Optional<MadieValueSet> findByUrlAndVersion(String url, String version);
 
   default Optional<MadieValueSet> findByUrlAndVersionOrNull(String url, String version) {
-    if (version == null) {
+    if (StringUtils.isEmpty(version)) {
       return findFirstByUrlAndUnavailableFalse(
           url, Sort.by(Sort.Order.by("version").with(Sort.Direction.DESC).nullsFirst()));
     }
