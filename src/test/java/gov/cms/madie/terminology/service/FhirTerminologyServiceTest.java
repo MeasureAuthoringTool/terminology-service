@@ -641,6 +641,7 @@ class FhirTerminologyServiceTest {
                 List.of(
                     ValueSetsSearchCriteria.ValueSetParams.builder()
                         .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3")
+                        .version("20240201")
                         .build()))
             .build();
 
@@ -657,6 +658,7 @@ class FhirTerminologyServiceTest {
             ValueSetsSearchCriteria.ValueSetParams.builder()
                 .oid("1.2.3")
                 .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3")
+                .version("20240201")
                 .offset(0)
                 .count(1000)
                 .build()),
@@ -667,6 +669,7 @@ class FhirTerminologyServiceTest {
             ValueSetsSearchCriteria.ValueSetParams.builder()
                 .oid("1.2.3")
                 .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3")
+                .version("20240201")
                 .offset(1000)
                 .count(1000)
                 .build()),

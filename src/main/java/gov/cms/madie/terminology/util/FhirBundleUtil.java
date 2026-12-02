@@ -15,10 +15,12 @@ public class FhirBundleUtil {
   public static Bundle createValueSetBundle(FhirContext context, String valueSet) {
     Bundle bundle = new Bundle();
     bundle.setType(Bundle.BundleType.SEARCHSET);
-    bundle.setTotal(1);
-    Bundle.BundleEntryComponent entry = bundle.addEntry();
-    entry.setResource(
-        context.newJsonParser().parseResource(org.hl7.fhir.r4.model.ValueSet.class, valueSet));
+    if (valueSet != null) {
+      bundle.setTotal(1);
+      Bundle.BundleEntryComponent entry = bundle.addEntry();
+      entry.setResource(
+          context.newJsonParser().parseResource(org.hl7.fhir.r4.model.ValueSet.class, valueSet));
+    }
 
     return bundle;
   }
