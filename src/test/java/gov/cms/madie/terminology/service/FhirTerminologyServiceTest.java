@@ -1092,15 +1092,31 @@ class FhirTerminologyServiceTest {
   }
 
   @Test
-  void validateCodeSystemMappingReturnsMissingCodesOnly() {
-    when(codeSystemRepository.findAllByName("alpha")).thenReturn(Collections.emptyList());
-    when(codeSystemRepository.findAllByName("beta"))
+  void validateCodeSystemMappingForFhirReturnsMissingFullUrlsOnly() {
+    when(codeSystemRepository.findByFullUrlAndIsLatestVersion("alpha", true))
+        .thenReturn(Optional.empty());
+    when(codeSystemRepository.findByFullUrlAndIsLatestVersion("beta", true))
+        .thenReturn(Optional.of(new gov.cms.madie.terminology.models.CodeSystem()));
+
+    List<String> missing =
+        fhirTerminologyService.validateCodeSystemMapping(List.of("alpha", "beta"), "FHIR");
+
+    assertEquals(List.of("alpha"), missing);
+    verify(codeSystemRepository, never()).findAllByOid(anyString());
+  }
+
+  @Test
+  void validateCodeSystemMappingForQdmReturnsMissingOidsOnly() {
+    when(codeSystemRepository.findAllByOid("alpha")).thenReturn(Collections.emptyList());
+    when(codeSystemRepository.findAllByOid("beta"))
         .thenReturn(List.of(new gov.cms.madie.terminology.models.CodeSystem()));
 
     List<String> missing =
-        fhirTerminologyService.validateCodeSystemMapping(List.of("alpha", "beta"));
+        fhirTerminologyService.validateCodeSystemMapping(List.of("alpha", "beta"), "QDM");
 
     assertEquals(List.of("alpha"), missing);
+    verify(codeSystemRepository, never())
+        .findByFullUrlAndIsLatestVersion(anyString(), anyBoolean());
   }
 
   @ParameterizedTest

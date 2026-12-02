@@ -270,16 +270,30 @@ class VsacFhirTerminologyControllerTest {
   }
 
   @Test
-  void testValidateCodeSystemMapping() {
-    when(fhirTerminologyService.validateCodeSystemMapping(List.of("missing", "present")))
+  void testValidateCodeSystemMappingForFhir() {
+    when(fhirTerminologyService.validateCodeSystemMapping(List.of("missing", "present"), "FHIR"))
         .thenReturn(List.of("missing"));
 
     ResponseEntity<List<String>> response =
         vsacFhirTerminologyController.validateCodeSystemMapping(
-            principal, List.of("missing", "present"));
+            principal, List.of("missing", "present"), "FHIR");
 
     assertThat(response.getStatusCode(), is(equalTo(HttpStatus.OK)));
     assertEquals(List.of("missing"), response.getBody());
-    verify(fhirTerminologyService).validateCodeSystemMapping(List.of("missing", "present"));
+    verify(fhirTerminologyService).validateCodeSystemMapping(List.of("missing", "present"), "FHIR");
+  }
+
+  @Test
+  void testValidateCodeSystemMappingForQdm() {
+    when(fhirTerminologyService.validateCodeSystemMapping(List.of("urn:oid:missing"), "QDM"))
+        .thenReturn(List.of("urn:oid:missing"));
+
+    ResponseEntity<List<String>> response =
+        vsacFhirTerminologyController.validateCodeSystemMapping(
+            principal, List.of("urn:oid:missing"), "QDM");
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertEquals(List.of("urn:oid:missing"), response.getBody());
+    verify(fhirTerminologyService).validateCodeSystemMapping(List.of("urn:oid:missing"), "QDM");
   }
 }

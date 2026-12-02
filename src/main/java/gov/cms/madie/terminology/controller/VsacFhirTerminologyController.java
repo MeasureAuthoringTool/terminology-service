@@ -124,8 +124,10 @@ public class VsacFhirTerminologyController {
       path = "/validations/code-system-mapping",
       produces = MediaType.APPLICATION_JSON_VALUE)
   public ResponseEntity<List<String>> validateCodeSystemMapping(
-      Principal principal, @RequestBody List<String> cqlCodes) {
-    List<String> missingCodes = fhirTerminologyService.validateCodeSystemMapping(cqlCodes);
+      Principal principal,
+      @RequestBody List<String> cqlCodes,
+      @RequestParam(required = false, defaultValue = "FHIR") String model) {
+    List<String> missingCodes = fhirTerminologyService.validateCodeSystemMapping(cqlCodes, model);
     log.warn("MISSING CODES: {}", missingCodes);
 
     return ResponseEntity.ok().body(missingCodes);
