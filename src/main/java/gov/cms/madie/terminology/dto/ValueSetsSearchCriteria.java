@@ -28,6 +28,7 @@ public class ValueSetsSearchCriteria {
   public static class ValueSetParams {
     private String oid;
     private String url;
+    private String version;
     private String release;
     private Integer count;
     private Integer offset;
