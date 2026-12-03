@@ -68,7 +68,7 @@ class ValueSetExpansionServiceTest {
   private static final String IG_VERSION = "6.1.0";
   private static final String VSAC_URL = "http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3";
   private static final String VSAC_SEARCH =
-      "/ValueSet?url=http%3A%2F%2Fcts.nlm.nih.gov%2Ffhir%2FValueSet%2F1.2.3&_summary=count";
+      "/ValueSet?url=http%3A%2F%2Fcts.nlm.nih.gov%2Ffhir%2FValueSet%2F1.2.3";
   private static final String SYSTEM_CREDENTIAL = "test-system-key";
   private static final String VSAC_ABSENT =
       "{\"resourceType\":\"Bundle\",\"type\":\"searchset\",\"total\":0}";
