@@ -30,5 +30,9 @@ public interface ValueSetExpansionRepository extends MongoRepository<MadieValueS
 
   @Query(
       "{ 'url': ?0, '$or': [ { 'unavailable': false }, { 'unavailable': { '$exists': false } } ] }")
-  Optional<MadieValueSet> findFirstByUrlAndUnavailableFalse(String url, Sort sort);
+  List<MadieValueSet> findByUrlAndUnavailableFalseOrMissing(String url, Sort sort);
+
+  default Optional<MadieValueSet> findFirstByUrlAndUnavailableFalse(String url, Sort sort) {
+    return findByUrlAndUnavailableFalseOrMissing(url, sort).stream().findFirst();
+  }
 }
