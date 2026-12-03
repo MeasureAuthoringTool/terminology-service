@@ -250,9 +250,7 @@ public class ValueSetExpansionService {
    */
   private boolean shouldSkipVsacValueSet(MadieValueSet madieValueSet) {
     UriComponentsBuilder search =
-        UriComponentsBuilder.fromPath("/ValueSet")
-            .queryParam("url", "{url}")
-            .queryParam("_summary", "count");
+        UriComponentsBuilder.fromPath("/ValueSet").queryParam("url", "{url}");
     Map<String, String> parameters = new HashMap<>();
     parameters.put("url", madieValueSet.getUrl());
     if (StringUtils.isNotBlank(madieValueSet.getVersion())) {
