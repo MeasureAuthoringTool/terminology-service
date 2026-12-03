@@ -57,7 +57,7 @@ public class ValueSetExpansionService {
 
   public List<String> getImplementationGuides() {
     try {
-      return implementationGuideManager.getImplementationGuides();
+      return implementationGuideManager.getImplementationGuideNames();
     } catch (Exception e) {
       log.error("Unable to retrieve loaded implementation guides.", e);
     }
