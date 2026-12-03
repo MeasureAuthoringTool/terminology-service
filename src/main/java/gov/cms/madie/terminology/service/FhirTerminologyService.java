@@ -628,23 +628,4 @@ public class FhirTerminologyService {
     code.setStatus(status);
     return code;
   }
-
-  public List<String> validateCodeSystemMapping(List<String> cqlCodes, String model) {
-    List<String> missingCodes;
-    if (model.contains("QDM")) {
-      missingCodes =
-          cqlCodes.stream()
-              .filter(cqlCode -> codeSystemRepository.findAllByOid(cqlCode).isEmpty())
-              .toList();
-    } else {
-      missingCodes =
-          cqlCodes.stream()
-              .filter(
-                  cqlCode ->
-                      codeSystemRepository.findByFullUrlAndIsLatestVersion(cqlCode, true).isEmpty())
-              .toList();
-    }
-
-    return missingCodes; // empty list if all codes are found
-  }
 }

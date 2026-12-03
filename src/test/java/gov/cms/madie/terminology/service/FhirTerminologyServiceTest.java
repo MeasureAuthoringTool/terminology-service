@@ -1094,34 +1094,6 @@ class FhirTerminologyServiceTest {
         .fetchResourceFromVsac("https://example.com/next?page=2", TEST_API_KEY, "bundle");
   }
 
-  @Test
-  void validateCodeSystemMappingForFhirReturnsMissingFullUrlsOnly() {
-    when(codeSystemRepository.findByFullUrlAndIsLatestVersion("alpha", true))
-        .thenReturn(Optional.empty());
-    when(codeSystemRepository.findByFullUrlAndIsLatestVersion("beta", true))
-        .thenReturn(Optional.of(new gov.cms.madie.terminology.models.CodeSystem()));
-
-    List<String> missing =
-        fhirTerminologyService.validateCodeSystemMapping(List.of("alpha", "beta"), "FHIR");
-
-    assertEquals(List.of("alpha"), missing);
-    verify(codeSystemRepository, never()).findAllByOid(anyString());
-  }
-
-  @Test
-  void validateCodeSystemMappingForQdmReturnsMissingOidsOnly() {
-    when(codeSystemRepository.findAllByOid("alpha")).thenReturn(Collections.emptyList());
-    when(codeSystemRepository.findAllByOid("beta"))
-        .thenReturn(List.of(new gov.cms.madie.terminology.models.CodeSystem()));
-
-    List<String> missing =
-        fhirTerminologyService.validateCodeSystemMapping(List.of("alpha", "beta"), "QDM");
-
-    assertEquals(List.of("alpha"), missing);
-    verify(codeSystemRepository, never())
-        .findByFullUrlAndIsLatestVersion(anyString(), anyBoolean());
-  }
-
   @ParameterizedTest
   @CsvSource({
     "9, 10, Second, false",
