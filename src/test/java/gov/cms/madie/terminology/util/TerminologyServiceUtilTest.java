@@ -309,6 +309,20 @@ public class TerminologyServiceUtilTest {
   }
 
   @Test
+  void buildValueSetExpansionUriIncludesValueSetVersionWhenProvided() {
+    ValueSetsSearchCriteria.ValueSetParams params =
+        ValueSetsSearchCriteria.ValueSetParams.builder()
+            .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5")
+            .version("20240101")
+            .build();
+    URI uri = TerminologyServiceUtil.buildValueSetExpansionUri(params, null, null, null, null);
+    assertEquals(
+        "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5"
+            + "&valueSetVersion=20240101",
+        uri.toString());
+  }
+
+  @Test
   void buildValueSetSearchUriUsesUrlAndStatusWithoutPaging() {
     ValueSetsSearchCriteria.ValueSetParams params =
         ValueSetsSearchCriteria.ValueSetParams.builder()

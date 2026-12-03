@@ -472,6 +472,41 @@ class FhirTerminologyServiceWebClientTest {
             "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.7&activeOnly=false"));
   }
 
+  @Test
+  void getValueSetExpansionUrisKeepsDistinctUrlVersionCombinations() {
+    var criteria =
+        searchCriteria.toBuilder()
+            .valueSetParams(
+                List.of(
+                    ValueSetsSearchCriteria.ValueSetParams.builder()
+                        .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.6")
+                        .version("20240101")
+                        .build(),
+                    ValueSetsSearchCriteria.ValueSetParams.builder()
+                        .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.6")
+                        .version("20240201")
+                        .build(),
+                    ValueSetsSearchCriteria.ValueSetParams.builder()
+                        .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.6")
+                        .version("20240201")
+                        .build()))
+            .build();
+
+    List<String> uriList = fhirTerminologyServiceWebClient.getValueSetExpansionUris(criteria);
+
+    assertThat(uriList.size(), equalTo(2));
+    assertThat(
+        uriList.get(0),
+        equalTo(
+            "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.6"
+                + "&valueSetVersion=20240101&activeOnly=false"));
+    assertThat(
+        uriList.get(1),
+        equalTo(
+            "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.6"
+                + "&valueSetVersion=20240201&activeOnly=false"));
+  }
+
   /* covers getValueSetExpansionUris() line 130:
    * ? defaultProfile
    */

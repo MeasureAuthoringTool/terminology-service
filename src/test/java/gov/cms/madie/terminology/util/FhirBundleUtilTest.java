@@ -81,6 +81,15 @@ class FhirBundleUtilTest {
   }
 
   @Test
+  void createValueSetBundleForNullValueSet() {
+    Bundle result = FhirBundleUtil.createValueSetBundle(fhirContext, null);
+
+    org.hl7.fhir.r4.model.ValueSet valueSet =
+        (org.hl7.fhir.r4.model.ValueSet) result.getEntryFirstRep().getResource();
+    assertNull(valueSet);
+  }
+
+  @Test
   void createCodeSystemBundleReturnsSearchSetBundle() {
     List<CodeSystem> codeSystems = List.of(buildCodeSystem("1", "cs-1"));
 
