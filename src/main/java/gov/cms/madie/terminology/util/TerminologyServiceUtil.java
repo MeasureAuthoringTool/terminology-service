@@ -140,7 +140,7 @@ public class TerminologyServiceUtil {
    * Builds a relative URI for the VSAC {@code $expand} operation using the ValueSet URL. {@code
    * includeDraft} is optional and independent of {@code manifest} and {@code activeOnly}. A
    * nonblank manifest URL takes precedence over {@code activeOnly}; they are never sent together.
-   * Neither {@code valueSetVersion} nor {@code profile} is sent.
+   * {@code version} is optional and sent when provided. {@code profile} is not sent.
    */
   public static URI buildValueSetExpansionUri(
       ValueSetsSearchCriteria.ValueSetParams valueSetParams,
@@ -153,6 +153,9 @@ public class TerminologyServiceUtil {
     }
     Map<String, String> queryParams = new LinkedHashMap<>();
     queryParams.put("url", valueSetParams.getUrl());
+    if (StringUtils.isNotBlank(valueSetParams.getVersion())) {
+      queryParams.put("valueSetVersion", valueSetParams.getVersion());
+    }
     if (StringUtils.isNotBlank(includeDraft)) {
       queryParams.put("includeDraft", includeDraft);
     }

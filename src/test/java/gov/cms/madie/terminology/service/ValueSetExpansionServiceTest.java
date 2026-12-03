@@ -3,6 +3,7 @@ package gov.cms.madie.terminology.service;
 import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.parser.IParser;
 import gov.cms.madie.terminology.dto.ValueSetDisplayForAdmin;
+import gov.cms.madie.terminology.dto.ValueSetsSearchCriteria;
 import gov.cms.madie.terminology.exceptions.CodeSystemNotFoundException;
 import gov.cms.madie.terminology.exceptions.DuplicateValueSetException;
 import gov.cms.madie.terminology.exceptions.InvalidValueSetException;
@@ -11,6 +12,7 @@ import gov.cms.madie.terminology.exceptions.ValueSetExpansionException;
 import gov.cms.madie.terminology.exceptions.ValueSetNotFoundException;
 import gov.cms.madie.terminology.models.CodeSystem;
 import gov.cms.madie.terminology.models.MadieValueSet;
+import gov.cms.madie.terminology.models.UmlsUser;
 import gov.cms.madie.terminology.models.ValueSetError;
 import gov.cms.madie.terminology.repositories.CodeSystemRepository;
 import gov.cms.madie.terminology.repositories.ValueSetExpansionRepository;
@@ -883,7 +885,8 @@ class ValueSetExpansionServiceTest {
               csRepo,
               txTerminologyServiceWebClient,
               context,
-              client);
+              client,
+              fhirTerminologyService);
       ReflectionTestUtils.setField(service, "systemVsacApiKey", SYSTEM_CREDENTIAL);
       mockDependencies(
           true, List.of(MadieValueSet.builder().url(VSAC_URL).version(VS_VERSION).build()));
@@ -1273,16 +1276,13 @@ class ValueSetExpansionServiceTest {
   }
 
   @Test
-  void throwsValueSetNotFoundExceptionWhenValueSetMissing() {
+  void getNotFoundErrorWhenValueSetNotFoundInVSES() {
     when(vseRepo.findByUrlAndVersionOrNull(VS_URL, VS_VERSION)).thenReturn(Optional.empty());
 
-    ValueSetNotFoundException exception =
-        assertThrows(
-            ValueSetNotFoundException.class,
-            () -> valueSetExpansionService.getValueSet(VS_URL, VS_VERSION));
+    MadieValueSet result = valueSetExpansionService.getValueSet(VS_URL, VS_VERSION);
 
-    assertTrue(exception.getMessage().contains(VS_URL));
-    assertTrue(exception.getMessage().contains(VS_VERSION));
+    assertNull(result.getValueSet());
+    assertThat(result.getError(), is(equalTo(ValueSetError.NOT_FOUND)));
     verify(vseRepo, times(1)).findByUrlAndVersionOrNull(VS_URL, VS_VERSION);
   }
 
@@ -1297,6 +1297,54 @@ class ValueSetExpansionServiceTest {
     assertNull(result.getVersion());
     assertThat(result.getUrl(), is(equalTo(VS_URL)));
     verify(vseRepo, times(1)).findByUrlAndVersionOrNull(VS_URL, null);
+  }
+
+  @Test
+  void returnsValueSetFromVsacWhenVsacValueSetExists() {
+    ValueSet vsacValueSet = new ValueSet();
+    vsacValueSet.setUrl(VSAC_URL);
+    vsacValueSet.setVersion(VS_VERSION);
+    when(fhirContext.newJsonParser()).thenReturn(realParser);
+    when(fhirTerminologyService.getValueSets(
+            any(ValueSetsSearchCriteria.class), any(UmlsUser.class)))
+        .thenReturn(List.of(vsacValueSet));
+
+    MadieValueSet result = valueSetExpansionService.getValueSet(VSAC_URL, VS_VERSION);
+
+    assertNotNull(result);
+    assertEquals(VSAC_URL, result.getUrl());
+    assertEquals(VS_VERSION, result.getVersion());
+    assertNull(result.getError());
+    assertNotNull(result.getValueSet());
+    assertNotNull(result.getLastUpdated());
+    ArgumentCaptor<ValueSetsSearchCriteria> criteriaCaptor =
+        ArgumentCaptor.forClass(ValueSetsSearchCriteria.class);
+    ArgumentCaptor<UmlsUser> userCaptor = ArgumentCaptor.forClass(UmlsUser.class);
+    verify(fhirTerminologyService).getValueSets(criteriaCaptor.capture(), userCaptor.capture());
+    assertEquals(1, criteriaCaptor.getValue().getValueSetParams().size());
+    assertEquals(VSAC_URL, criteriaCaptor.getValue().getValueSetParams().get(0).getUrl());
+    assertEquals(VS_VERSION, criteriaCaptor.getValue().getValueSetParams().get(0).getVersion());
+    assertEquals(SYSTEM_CREDENTIAL, userCaptor.getValue().getApiKey());
+    verifyNoInteractions(vseRepo);
+  }
+
+  @Test
+  void returnsNotFoundWhenVsacValueSetIsMissing() {
+    when(fhirTerminologyService.getValueSets(
+            any(ValueSetsSearchCriteria.class), any(UmlsUser.class)))
+        .thenReturn(List.of());
+
+    MadieValueSet result = valueSetExpansionService.getValueSet(VSAC_URL, VS_VERSION);
+
+    assertNotNull(result);
+    assertEquals(VSAC_URL, result.getUrl());
+    assertEquals(VS_VERSION, result.getVersion());
+    assertNull(result.getValueSet());
+    assertEquals(ValueSetError.NOT_FOUND, result.getError());
+    assertNotNull(result.getLastUpdated());
+    verify(fhirTerminologyService)
+        .getValueSets(any(ValueSetsSearchCriteria.class), any(UmlsUser.class));
+    verifyNoInteractions(vseRepo);
   }
 
   @Test
