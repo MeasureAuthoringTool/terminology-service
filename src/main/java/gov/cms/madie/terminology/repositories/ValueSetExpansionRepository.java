@@ -6,6 +6,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.repository.MongoRepository;
+import org.springframework.data.mongodb.repository.Query;
 
 import java.util.List;
 import java.util.Optional;
@@ -27,5 +28,11 @@ public interface ValueSetExpansionRepository extends MongoRepository<MadieValueS
     return findByUrlAndVersion(url, version);
   }
 
-  Optional<MadieValueSet> findFirstByUrlAndUnavailableFalse(String url, Sort sort);
+  @Query(
+      "{ 'url': ?0, '$or': [ { 'unavailable': false }, { 'unavailable': { '$exists': false } } ] }")
+  List<MadieValueSet> findByUrlAndUnavailableFalseOrMissing(String url, Sort sort);
+
+  default Optional<MadieValueSet> findFirstByUrlAndUnavailableFalse(String url, Sort sort) {
+    return findByUrlAndUnavailableFalseOrMissing(url, sort).stream().findFirst();
+  }
 }
