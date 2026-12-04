@@ -69,11 +69,7 @@ public class VsacController {
       @RequestBody List<CqlCode> cqlCodes,
       @RequestParam(required = false, defaultValue = "FHIR") String model) {
     final String username = principal.getName();
-    Optional<UmlsUser> umlsUser = vsacService.findByHarpId(username);
-    if (umlsUser.isPresent() && umlsUser.get().getApiKey() != null) {
-      return ResponseEntity.ok().body(vsacService.validateCodes(cqlCodes, umlsUser.get(), model));
-    }
-    return new ResponseEntity<>(HttpStatus.UNAUTHORIZED);
+    return ResponseEntity.ok().body(vsacService.validateCodes(cqlCodes, username, model));
   }
 
   @PostMapping(

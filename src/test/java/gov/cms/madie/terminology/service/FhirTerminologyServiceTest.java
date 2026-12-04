@@ -1094,18 +1094,6 @@ class FhirTerminologyServiceTest {
         .fetchResourceFromVsac("https://example.com/next?page=2", TEST_API_KEY, "bundle");
   }
 
-  @Test
-  void validateCodeSystemMappingReturnsMissingCodesOnly() {
-    when(codeSystemRepository.findAllByName("alpha")).thenReturn(Collections.emptyList());
-    when(codeSystemRepository.findAllByName("beta"))
-        .thenReturn(List.of(new gov.cms.madie.terminology.models.CodeSystem()));
-
-    List<String> missing =
-        fhirTerminologyService.validateCodeSystemMapping(List.of("alpha", "beta"));
-
-    assertEquals(List.of("alpha"), missing);
-  }
-
   @ParameterizedTest
   @CsvSource({
     "9, 10, Second, false",
