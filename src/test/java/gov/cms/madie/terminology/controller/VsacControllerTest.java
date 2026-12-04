@@ -59,13 +59,8 @@ public class VsacControllerTest {
   void testValidateCodes() {
     Principal principal = mock(Principal.class);
     when(principal.getName()).thenReturn(TEST_USER);
-    UmlsUser mockUmlsUser = mock(UmlsUser.class);
-    Optional<UmlsUser> optionalUmlsUser = Optional.of(mockUmlsUser);
-    when(mockUmlsUser.getApiKey()).thenReturn(TEST);
-    when(vsacService.findByHarpId(anyString())).thenReturn(optionalUmlsUser);
-
     CqlCode cqlCode = CqlCode.builder().name("test-code").codeId("test-codeId").build();
-    when(vsacService.validateCodes(any(), any(), anyString())).thenReturn(List.of(cqlCode));
+    when(vsacService.validateCodes(any(), anyString(), anyString())).thenReturn(List.of(cqlCode));
     cqlCode.setValid(true);
     ResponseEntity<List<CqlCode>> response =
         vsacController.validateCodes(principal, List.of(cqlCode), FHIR_DATA_MODEL);
@@ -79,13 +74,14 @@ public class VsacControllerTest {
     Principal principal = mock(Principal.class);
     when(principal.getName()).thenReturn(TEST_USER);
 
-    UmlsUser mockUmlsUser = mock(UmlsUser.class);
-    when(vsacService.findByHarpId(anyString())).thenReturn(Optional.of(mockUmlsUser));
-    when(mockUmlsUser.getApiKey()).thenReturn(null);
+    when(vsacService.validateCodes(any(), anyString(), anyString()))
+        .thenThrow(
+            new gov.cms.madie.terminology.exceptions.VsacUnauthorizedException(
+                "Please login to UMLS before proceeding"));
     var cqlCode = CqlCode.builder().name("test-code").codeId("test-codeId").build();
-    ResponseEntity<List<CqlCode>> response =
-        vsacController.validateCodes(principal, List.of(cqlCode), FHIR_DATA_MODEL);
-    assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+    assertThrows(
+        gov.cms.madie.terminology.exceptions.VsacUnauthorizedException.class,
+        () -> vsacController.validateCodes(principal, List.of(cqlCode), FHIR_DATA_MODEL));
   }
 
   @Test
@@ -212,14 +208,17 @@ public class VsacControllerTest {
   void testValidateCodesWhenUmlsUserIsNotPresent() {
     Principal principal = mock(Principal.class);
     when(principal.getName()).thenReturn(TEST_USER);
-    when(vsacService.findByHarpId(anyString())).thenReturn(Optional.empty());
+    when(vsacService.validateCodes(any(), anyString(), anyString()))
+        .thenThrow(
+            new gov.cms.madie.terminology.exceptions.VsacUnauthorizedException(
+                "Please login to UMLS before proceeding"));
     var cqlCode =
         gov.cms.madie.models.cql.terminology.CqlCode.builder()
             .name("test-code")
             .codeId("test-codeId")
             .build();
-    ResponseEntity<List<CqlCode>> response =
-        vsacController.validateCodes(principal, List.of(cqlCode), FHIR_DATA_MODEL);
-    assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+    assertThrows(
+        gov.cms.madie.terminology.exceptions.VsacUnauthorizedException.class,
+        () -> vsacController.validateCodes(principal, List.of(cqlCode), FHIR_DATA_MODEL));
   }
 }
