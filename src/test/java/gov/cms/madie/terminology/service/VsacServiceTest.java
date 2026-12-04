@@ -120,6 +120,9 @@ class VsacServiceTest {
             .build();
 
     umlsUser = UmlsUser.builder().apiKey(TEST_API_KEY).harpId(TEST_HARP_ID).build();
+    lenient()
+        .when(umlsUserRepository.findByHarpId(TEST_HARP_ID.toLowerCase()))
+        .thenReturn(Optional.of(umlsUser));
   }
 
   @Test
@@ -131,7 +134,7 @@ class VsacServiceTest {
     when(terminologyServiceWebClient.getCode(
             eq("/CodeSystem/ActPriority/Version/HL7V3.0_2021-03/Code/P/Info"), anyString()))
         .thenReturn(vsacCode);
-    List<CqlCode> result = vsacService.validateCodes(cqlCodes, umlsUser, FHIR_MODEL);
+    List<CqlCode> result = vsacService.validateCodes(cqlCodes, TEST_HARP_ID, FHIR_MODEL);
     assertTrue(result.get(0).isValid());
   }
 
@@ -155,7 +158,7 @@ class VsacServiceTest {
             eq("/CodeSystem/ActPriority/Version/HL7V3.0_2021-03/Code/P/Info"), anyString()))
         .thenReturn(vsacCode);
 
-    List<CqlCode> result = vsacService.validateCodes(testCode, umlsUser, QDM_MODEL);
+    List<CqlCode> result = vsacService.validateCodes(testCode, TEST_HARP_ID, QDM_MODEL);
     assertTrue(result.get(0).isValid());
   }
 
@@ -172,7 +175,7 @@ class VsacServiceTest {
     vsacError.setResultSet((Collections.toList(vsacErrorResultSet)));
     vsacCode.setErrors(vsacError);
     when(terminologyServiceWebClient.getCode(anyString(), anyString())).thenReturn(vsacCode);
-    List<CqlCode> result = vsacService.validateCodes(cqlCodes, umlsUser, FHIR_MODEL);
+    List<CqlCode> result = vsacService.validateCodes(cqlCodes, TEST_HARP_ID, FHIR_MODEL);
     assertFalse(result.get(0).getCodeSystem().isValid());
     assertEquals("CodeSystem not found", result.get(0).getCodeSystem().getErrorMessage());
   }
@@ -190,7 +193,7 @@ class VsacServiceTest {
     vsacError.setResultSet((Collections.toList(vsacErrorResultSet)));
     vsacCode.setErrors(vsacError);
     when(terminologyServiceWebClient.getCode(anyString(), anyString())).thenReturn(vsacCode);
-    List<CqlCode> result = vsacService.validateCodes(cqlCodes, umlsUser, FHIR_MODEL);
+    List<CqlCode> result = vsacService.validateCodes(cqlCodes, TEST_HARP_ID, FHIR_MODEL);
     assertFalse(result.get(0).getCodeSystem().isValid());
     assertEquals("CodeSystem version not found", result.get(0).getCodeSystem().getErrorMessage());
   }
@@ -208,7 +211,7 @@ class VsacServiceTest {
     vsacError.setResultSet((Collections.toList(vsacErrorResultSet)));
     vsacCode.setErrors(vsacError);
     when(terminologyServiceWebClient.getCode(anyString(), anyString())).thenReturn(vsacCode);
-    List<CqlCode> result = vsacService.validateCodes(cqlCodes, umlsUser, FHIR_MODEL);
+    List<CqlCode> result = vsacService.validateCodes(cqlCodes, TEST_HARP_ID, FHIR_MODEL);
     assertFalse(result.get(0).isValid());
     assertEquals("Code not found", result.get(0).getErrorMessage());
   }
@@ -223,21 +226,21 @@ class VsacServiceTest {
     when(terminologyServiceWebClient.getCode(
             eq("/CodeSystem/ActPriority/Version/HL7V3.0_2021-03/Code/P/Info"), anyString()))
         .thenReturn(badRequest);
-    List<CqlCode> result = vsacService.validateCodes(cqlCodes, umlsUser, FHIR_MODEL);
+    List<CqlCode> result = vsacService.validateCodes(cqlCodes, TEST_HARP_ID, FHIR_MODEL);
     assertFalse(result.get(0).isValid());
     assertTrue(result.get(0).getErrorMessage().contains("Communication Error with VSAC"));
   }
 
   @Test
   void testIfCqlCodesListIsEmpty() {
-    List<CqlCode> result = vsacService.validateCodes(new ArrayList<>(), umlsUser, FHIR_MODEL);
+    List<CqlCode> result = vsacService.validateCodes(new ArrayList<>(), TEST_HARP_ID, FHIR_MODEL);
     assertEquals(0, result.size());
   }
 
   @Test
   void testIfCqlCodeDoesNotContainOid() {
     cqlCodes.get(0).getCodeSystem().setOid(null);
-    List<CqlCode> result = vsacService.validateCodes(cqlCodes, umlsUser, FHIR_MODEL);
+    List<CqlCode> result = vsacService.validateCodes(cqlCodes, TEST_HARP_ID, FHIR_MODEL);
     assertFalse(result.get(0).getCodeSystem().isValid());
     assertEquals("Code system URL is required", result.get(0).getCodeSystem().getErrorMessage());
   }
@@ -246,10 +249,13 @@ class VsacServiceTest {
   void testIfThereIsNoAssociatedCodeSystem() {
     when(codeSystemRepository.findByFullUrlAndIsLatestVersion(anyString(), eq(true)))
         .thenReturn(Optional.empty());
-    List<CqlCode> result = vsacService.validateCodes(cqlCodes, umlsUser, FHIR_MODEL);
+    List<CqlCode> result = vsacService.validateCodes(cqlCodes, TEST_HARP_ID, FHIR_MODEL);
     assertFalse(result.get(0).getCodeSystem().isValid());
     assertEquals(
-        "Unable to find a code system version", result.get(0).getCodeSystem().getErrorMessage());
+        "MADiE does not support the code system, "
+            + result.get(0).getCodeSystem().getName()
+            + ". Please contact the help desk if you need to use this code system.",
+        result.get(0).getCodeSystem().getErrorMessage());
   }
 
   @Test
@@ -264,16 +270,42 @@ class VsacServiceTest {
             .build();
     when(codeSystemRepository.findByFullUrlAndIsLatestVersion(anyString(), eq(true)))
         .thenReturn(Optional.ofNullable(notInVsacCodeSystem));
-    List<CqlCode> result = vsacService.validateCodes(cqlCodes, umlsUser, FHIR_MODEL);
+    List<CqlCode> result = vsacService.validateCodes(cqlCodes, TEST_HARP_ID, FHIR_MODEL);
     assertTrue(result.get(0).isValid());
   }
 
   @Test
   void testIfCodeIdIsNotProvided() {
     cqlCodes.get(0).setCodeId(null);
-    List<CqlCode> result = vsacService.validateCodes(cqlCodes, umlsUser, FHIR_MODEL);
+    when(codeSystemRepository.findByFullUrlAndIsLatestVersion(anyString(), eq(true)))
+        .thenReturn(Optional.of(codeSystems.get(0)));
+    List<CqlCode> result = vsacService.validateCodes(cqlCodes, TEST_HARP_ID, FHIR_MODEL);
     assertFalse(result.get(0).isValid());
     assertEquals("Code Id is required", result.get(0).getErrorMessage());
+  }
+
+  @Test
+  void testValidateCodesThrowsUnauthorizedWhenUmlsUserIsMissing() {
+    when(umlsUserRepository.findByHarpId(TEST_HARP_ID.toLowerCase())).thenReturn(Optional.empty());
+    when(codeSystemRepository.findByFullUrlAndIsLatestVersion(anyString(), eq(true)))
+        .thenReturn(Optional.of(codeSystems.get(0)));
+
+    assertThrows(
+        VsacUnauthorizedException.class,
+        () -> vsacService.validateCodes(cqlCodes, TEST_HARP_ID, FHIR_MODEL));
+  }
+
+  @Test
+  void testValidateCodesThrowsUnauthorizedWhenUmlsApiKeyIsMissing() {
+    UmlsUser userWithoutApiKey = umlsUser.toBuilder().apiKey(null).build();
+    when(umlsUserRepository.findByHarpId(TEST_HARP_ID.toLowerCase()))
+        .thenReturn(Optional.of(userWithoutApiKey));
+    when(codeSystemRepository.findByFullUrlAndIsLatestVersion(anyString(), eq(true)))
+        .thenReturn(Optional.of(codeSystems.get(0)));
+
+    assertThrows(
+        VsacUnauthorizedException.class,
+        () -> vsacService.validateCodes(cqlCodes, TEST_HARP_ID, FHIR_MODEL));
   }
 
   @Test
@@ -288,7 +320,7 @@ class VsacServiceTest {
             .isInVsac(false)
             .build();
     when(codeSystemRepository.findAllByOid(anyString())).thenReturn(List.of(codeSystemNoVersion));
-    List<CqlCode> result = vsacService.validateCodes(cqlCodes, umlsUser, QDM_MODEL);
+    List<CqlCode> result = vsacService.validateCodes(cqlCodes, TEST_HARP_ID, QDM_MODEL);
     assertFalse(result.get(0).getCodeSystem().isValid());
     assertEquals(
         "Unable to find a code system version", result.get(0).getCodeSystem().getErrorMessage());
@@ -307,7 +339,7 @@ class VsacServiceTest {
             .build();
     when(codeSystemRepository.findByFullUrlAndIsLatestVersion(anyString(), eq(true)))
         .thenReturn(Optional.ofNullable(codeSystemNullVsac));
-    List<CqlCode> result = vsacService.validateCodes(cqlCodes, umlsUser, FHIR_MODEL);
+    List<CqlCode> result = vsacService.validateCodes(cqlCodes, TEST_HARP_ID, FHIR_MODEL);
     assertFalse(result.get(0).getCodeSystem().isValid());
     assertEquals(
         "Unable to find a code system version", result.get(0).getCodeSystem().getErrorMessage());
@@ -327,7 +359,7 @@ class VsacServiceTest {
         .thenReturn(Optional.ofNullable(codeSystemNoVersion));
 
     when(terminologyServiceWebClient.getCode(anyString(), anyString())).thenReturn(vsacCode);
-    List<CqlCode> result = vsacService.validateCodes(cqlCodes, umlsUser, FHIR_MODEL);
+    List<CqlCode> result = vsacService.validateCodes(cqlCodes, TEST_HARP_ID, FHIR_MODEL);
     assertTrue(result.get(0).isValid());
   }
 
@@ -381,7 +413,7 @@ class VsacServiceTest {
     when(terminologyServiceWebClient.getCode(
             eq("/CodeSystem/SNOMEDCT/Version/2022-03/Code/37687000/Info"), anyString()))
         .thenReturn(vsacCode);
-    List<CqlCode> result = vsacService.validateCodes(List.of(snomedCode), umlsUser, FHIR_MODEL);
+    List<CqlCode> result = vsacService.validateCodes(List.of(snomedCode), TEST_HARP_ID, FHIR_MODEL);
     assertTrue(result.get(0).isValid());
   }
 
@@ -449,7 +481,7 @@ class VsacServiceTest {
     when(terminologyServiceWebClient.getCode(
             eq("/CodeSystem/SNOMEDCT/Version/2022-03/Code/37687000/Info"), anyString()))
         .thenReturn(vsacCode);
-    List<CqlCode> result = vsacService.validateCodes(List.of(snomedCode), umlsUser, QDM_MODEL);
+    List<CqlCode> result = vsacService.validateCodes(List.of(snomedCode), TEST_HARP_ID, QDM_MODEL);
     assertTrue(result.get(0).isValid());
   }
 
@@ -631,7 +663,7 @@ class VsacServiceTest {
     CqlCode cqlCode = CqlCode.builder().name("test").codeId("validCodeId").codeSystem(null).build();
     UmlsUser umlsUser = UmlsUser.builder().apiKey(TEST_API_KEY).harpId(TEST_HARP_ID).build();
 
-    List<CqlCode> result = vsacService.validateCodes(List.of(cqlCode), umlsUser, FHIR_MODEL);
+    List<CqlCode> result = vsacService.validateCodes(List.of(cqlCode), TEST_HARP_ID, FHIR_MODEL);
 
     // Assert: no error message, no invalid flag set
     assertThat(result.size(), is(1));
