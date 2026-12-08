@@ -3,6 +3,8 @@ package gov.cms.madie.terminology.service;
 import gov.cms.madie.terminology.dto.CodeSystemJobAdminStatus;
 import gov.cms.madie.terminology.dto.CodeSystemJobStatus;
 import gov.cms.madie.terminology.dto.CodeSystemRefreshResult;
+import gov.cms.madie.terminology.dto.FailedCodeSystemRun;
+import gov.cms.madie.terminology.models.CodeSystemJobExecutionState.CodeSystemFailure;
 import gov.cms.madie.terminology.models.CodeSystemJobExecutionState;
 import gov.cms.madie.terminology.models.CodeSystemJobExecutionState.CodeSystemUpdate;
 import gov.cms.madie.terminology.models.CodeSystemJobExecutionState.Status;
@@ -11,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -22,6 +25,10 @@ import java.util.Optional;
 @Slf4j
 @RequiredArgsConstructor
 public class CodeSystemJobExecutionService {
+
+  /** Every status a job run can be left in once it is no longer running. */
+  private static final List<Status> FINISHED_STATUSES =
+      List.of(Status.COMPLETED, Status.COMPLETED_WITH_FAILURES, Status.FAILED);
 
   private final CodeSystemJobExecutionRepository codeSystemJobExecutionRepository;
 
@@ -82,6 +89,31 @@ public class CodeSystemJobExecutionService {
         result.updatedCodeSystems().size(),
         result.failures().size(),
         result.skipped().size());
+    logCodeSystemEntries(execution.getId(), "FAILED", result.failures());
+    logCodeSystemEntries(execution.getId(), "SKIPPED", result.skipped());
+  }
+
+  private static void logCodeSystemEntries(
+      String jobId, String label, List<CodeSystemFailure> entries) {
+    if (entries.isEmpty()) {
+      log.info("Code system update job [{}]: no {} code systems", jobId, label);
+      return;
+    }
+    for (int i = 0; i < entries.size(); i++) {
+      CodeSystemFailure entry = entries.get(i);
+      log.warn(
+          "Code system update job [{}] {} code system [{}/{}]: "
+              + "url=[{}] version=[{}] stage=[{}] id=[{}] message=[{}]",
+          jobId,
+          label,
+          i + 1,
+          entries.size(),
+          entry.fullUrl(),
+          entry.version(),
+          entry.stage(),
+          entry.codeSystemId(),
+          entry.message());
+    }
   }
 
   private static Status statusFor(CodeSystemRefreshResult result) {
@@ -114,8 +146,7 @@ public class CodeSystemJobExecutionService {
       return Optional.of(CodeSystemJobAdminStatus.running());
     }
     return codeSystemJobExecutionRepository
-        .findFirstByStatusInOrderByCompletedAtDesc(
-            List.of(Status.COMPLETED, Status.COMPLETED_WITH_FAILURES, Status.FAILED))
+        .findFirstByStatusInOrderByCompletedAtDesc(FINISHED_STATUSES)
         .map(CodeSystemJobAdminStatus::from);
   }
 
@@ -125,6 +156,14 @@ public class CodeSystemJobExecutionService {
         .findFirstByStatusInOrderByCompletedAtDesc(
             List.of(Status.COMPLETED, Status.COMPLETED_WITH_FAILURES))
         .map(CodeSystemJobStatus::from);
+  }
+
+  public List<FailedCodeSystemRun> getFailedCodeSystemRuns(int numberOfRuns) {
+    return codeSystemJobExecutionRepository
+        .findByStatusInOrderByStartedAtDesc(FINISHED_STATUSES, PageRequest.ofSize(numberOfRuns))
+        .stream()
+        .map(FailedCodeSystemRun::from)
+        .toList();
   }
 
   /** Marks jobs left RUNNING by a restart as FAILED. Never throws, so it can't block startup */
