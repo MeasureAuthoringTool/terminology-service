@@ -3,6 +3,9 @@ package gov.cms.madie.terminology.service;
 import gov.cms.madie.terminology.dto.CodeSystemJobAdminStatus;
 import gov.cms.madie.terminology.dto.CodeSystemJobStatus;
 import gov.cms.madie.terminology.dto.CodeSystemRefreshResult;
+import gov.cms.madie.terminology.dto.FailedCodeSystemRun.CodeSystemReportStatus;
+import gov.cms.madie.terminology.dto.FailedCodeSystemRun.FailedCodeSystem;
+import gov.cms.madie.terminology.dto.FailedCodeSystemRun;
 import gov.cms.madie.terminology.models.CodeSystem;
 import gov.cms.madie.terminology.models.CodeSystemJobExecutionState;
 import gov.cms.madie.terminology.models.CodeSystemJobExecutionState.CodeSystemFailure;
@@ -18,6 +21,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
@@ -413,5 +418,98 @@ class CodeSystemJobExecutionStateServiceTest {
 
     // then
     assertTrue(jobStatus.isEmpty());
+  }
+
+  @Test
+  void testGetFailedCodeSystemRunsReturnsFailedThenSkippedCodeSystemsNewestRunFirst() {
+    Instant newerStartedAt = Instant.parse("2026-11-10T02:00:00Z");
+    Instant olderStartedAt = Instant.parse("2026-11-09T02:00:00Z");
+    CodeSystemJobExecutionState newer =
+        CodeSystemJobExecutionState.builder()
+            .id("job-newer")
+            .status(Status.COMPLETED_WITH_FAILURES)
+            .startedAt(newerStartedAt)
+            .completedAt(newerStartedAt.plusSeconds(300))
+            .failures(
+                List.of(
+                    new CodeSystemFailure(
+                        "cs-1", "http://loinc.org", "2.78", "SAVE", "save blew up")))
+            .skippedCodeSystems(
+                List.of(
+                    new CodeSystemFailure(
+                        "cs-2", "http://snomed.info/sct", null, "VALIDATE", "missing version")))
+            .build();
+    CodeSystemJobExecutionState older =
+        CodeSystemJobExecutionState.builder()
+            .id("job-older")
+            .status(Status.COMPLETED)
+            .startedAt(olderStartedAt)
+            .completedAt(olderStartedAt.plusSeconds(200))
+            .failures(List.of())
+            .skippedCodeSystems(List.of())
+            .build();
+    when(codeSystemJobExecutionRepository.findByStatusInOrderByStartedAtDesc(
+            eq(List.of(Status.COMPLETED, Status.COMPLETED_WITH_FAILURES, Status.FAILED)),
+            any(Pageable.class)))
+        .thenReturn(List.of(newer, older));
+
+    List<FailedCodeSystemRun> runs = codeSystemJobExecutionService.getFailedCodeSystemRuns(4);
+
+    assertEquals(
+        List.of(
+            new FailedCodeSystemRun(
+                "job-newer",
+                newerStartedAt,
+                newerStartedAt.plusSeconds(300),
+                Status.COMPLETED_WITH_FAILURES,
+                List.of(
+                    new FailedCodeSystem(
+                        "http://loinc.org", "2.78", CodeSystemReportStatus.FAILED, "save blew up"),
+                    new FailedCodeSystem(
+                        "http://snomed.info/sct",
+                        null,
+                        CodeSystemReportStatus.SKIPPED,
+                        "missing version"))),
+            new FailedCodeSystemRun(
+                "job-older",
+                olderStartedAt,
+                olderStartedAt.plusSeconds(200),
+                Status.COMPLETED,
+                List.of())),
+        runs);
+  }
+
+  @Test
+  void testGetFailedCodeSystemRunsLimitsTheQueryToTheRequestedNumberOfRuns() {
+    when(codeSystemJobExecutionRepository.findByStatusInOrderByStartedAtDesc(
+            any(), any(Pageable.class)))
+        .thenReturn(List.of());
+
+    List<FailedCodeSystemRun> runs = codeSystemJobExecutionService.getFailedCodeSystemRuns(7);
+
+    assertTrue(runs.isEmpty());
+    verify(codeSystemJobExecutionRepository)
+        .findByStatusInOrderByStartedAtDesc(any(), eq(PageRequest.ofSize(7)));
+  }
+
+  @Test
+  void testGetFailedCodeSystemRunsToleratesRunsWithoutRecordedCodeSystems() {
+    Instant startedAt = Instant.parse("2026-11-10T02:00:00Z");
+    when(codeSystemJobExecutionRepository.findByStatusInOrderByStartedAtDesc(
+            any(), any(Pageable.class)))
+        .thenReturn(
+            List.of(
+                CodeSystemJobExecutionState.builder()
+                    .id("job-1")
+                    .status(Status.FAILED)
+                    .startedAt(startedAt)
+                    .build()));
+
+    List<FailedCodeSystemRun> runs = codeSystemJobExecutionService.getFailedCodeSystemRuns(4);
+
+    assertEquals(1, runs.size());
+    assertTrue(runs.get(0).codeSystems().isEmpty());
+    assertEquals(Status.FAILED, runs.get(0).status());
+    assertEquals(startedAt, runs.get(0).startedAt());
   }
 }

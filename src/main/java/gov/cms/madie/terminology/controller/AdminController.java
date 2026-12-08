@@ -5,6 +5,7 @@ import gov.cms.madie.terminology.audit.AdminAuditService.Action;
 import gov.cms.madie.terminology.audit.AuditResource;
 import gov.cms.madie.terminology.audit.AuditResource.ResourceType;
 import gov.cms.madie.terminology.dto.CodeSystemJobAdminStatus;
+import gov.cms.madie.terminology.dto.FailedCodeSystemRun;
 import gov.cms.madie.terminology.models.CodeSystem;
 import gov.cms.madie.terminology.service.CodeSystemExportService;
 import gov.cms.madie.terminology.service.CodeSystemJobExecutionService;
@@ -23,6 +24,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.security.Principal;
 import java.time.LocalDateTime;
@@ -42,6 +44,12 @@ public class AdminController {
       "Update Code Systems: started job to refresh all code systems from VSAC";
   private static final String CODE_SYSTEM_JOB_ALREADY_RUNNING =
       "Code System update Job already running.";
+
+  /** Job runs covered by the Failed Code System Report when the caller does not ask for a count. */
+  static final int DEFAULT_REPORT_RUNS = 4;
+
+  /** Upper bound on the report's run count, so one call can't pull the whole job history. */
+  static final int MAX_REPORT_RUNS = 50;
 
   private final UpdateCodeSystemTask updateCodeSystemTask;
   private final CodeSystemService codeSystemService;
@@ -131,6 +139,24 @@ public class AdminController {
         .getLatestJobStatus()
         .map(ResponseEntity::ok)
         .orElseGet(() -> ResponseEntity.noContent().build());
+  }
+
+  @GetMapping("/code-system-job-failures")
+  @PreAuthorize("hasRole('MADIE-ADMIN')")
+  public ResponseEntity<List<FailedCodeSystemRun>> getCodeSystemJobFailures(
+      Principal principal,
+      @RequestParam(required = false, defaultValue = "" + DEFAULT_REPORT_RUNS, name = "runs")
+          int runs) {
+    if (runs < 1 || runs > MAX_REPORT_RUNS) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "runs must be between 1 and " + MAX_REPORT_RUNS);
+    }
+    log.info(
+        "Admin user [{}] is generating the Failed Code System Report for the {} most recent"
+            + " code system update job run(s)",
+        principal.getName(),
+        runs);
+    return ResponseEntity.ok(codeSystemJobExecutionService.getFailedCodeSystemRuns(runs));
   }
 
   @GetMapping("/codesystems")

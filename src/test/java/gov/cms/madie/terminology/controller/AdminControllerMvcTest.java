@@ -6,9 +6,14 @@ import gov.cms.madie.terminology.audit.AdminAuditService.Action;
 import gov.cms.madie.terminology.audit.AuditResource;
 import gov.cms.madie.terminology.audit.AuditResource.ResourceType;
 import gov.cms.madie.terminology.dto.CodeSystemJobAdminStatus;
+import gov.cms.madie.terminology.dto.FailedCodeSystemRun.CodeSystemReportStatus;
+import gov.cms.madie.terminology.dto.FailedCodeSystemRun.FailedCodeSystem;
+import gov.cms.madie.terminology.dto.FailedCodeSystemRun;
 import gov.cms.madie.terminology.models.CodeSystemJobExecutionState.Status;
 import gov.cms.madie.terminology.service.CodeSystemExportService;
 import gov.cms.madie.terminology.service.CodeSystemJobExecutionService;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.ObjectMapper;
 import gov.cms.madie.terminology.clients.UserServiceClient;
 import gov.cms.madie.terminology.config.SecurityConfig;
@@ -32,6 +37,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 import java.util.Optional;
 
 import static org.hamcrest.CoreMatchers.equalTo;
@@ -39,6 +45,7 @@ import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -155,7 +162,8 @@ class AdminControllerMvcTest {
     when(codeSystemService.createCodeSystem(any(CodeSystem.class)))
         .thenThrow(
             new DuplicateCodeSystemException(
-                "CodeSystem with oid [urn:oid:2.16.840.1.113883.6.1] and fhir version [2.40] already exists"));
+                "CodeSystem with oid [urn:oid:2.16.840.1.113883.6.1] and fhir version [2.40]"
+                    + " already exists"));
 
     MvcResult result =
         mockMvc
@@ -394,6 +402,87 @@ class AdminControllerMvcTest {
     mockMvc
         .perform(
             MockMvcRequestBuilders.get("/terminology/admin/code-system-job-status")
+                .with(user(TEST_USR)))
+        .andExpect(status().isForbidden());
+
+    verifyNoInteractions(codeSystemJobExecutionService);
+  }
+
+  @Test
+  void testGetCodeSystemJobFailuresReturnsTheFourMostRecentRunsByDefault() throws Exception {
+    Instant startedAt = Instant.parse("2026-11-10T02:00:00Z");
+    when(codeSystemJobExecutionService.getFailedCodeSystemRuns(4))
+        .thenReturn(
+            List.of(
+                new FailedCodeSystemRun(
+                    "job-1",
+                    startedAt,
+                    startedAt.plusSeconds(120),
+                    Status.COMPLETED_WITH_FAILURES,
+                    List.of(
+                        new FailedCodeSystem(
+                            "http://loinc.org",
+                            "2.78",
+                            CodeSystemReportStatus.FAILED,
+                            "save blew up"),
+                        new FailedCodeSystem(
+                            "http://snomed.info/sct",
+                            null,
+                            CodeSystemReportStatus.SKIPPED,
+                            "missing version")))));
+
+    MvcResult result =
+        mockMvc
+            .perform(
+                MockMvcRequestBuilders.get("/terminology/admin/code-system-job-failures")
+                    .with(user(TEST_USR).roles("MADIE-ADMIN")))
+            .andExpect(status().isOk())
+            .andReturn();
+
+    String content = result.getResponse().getContentAsString();
+    assertThat(content, containsString("\"startedAt\":\"2026-11-10T02:00:00Z\""));
+    assertThat(content, containsString("\"status\":\"COMPLETED_WITH_FAILURES\""));
+    assertThat(content, containsString("\"fullUrl\":\"http://loinc.org\""));
+    assertThat(content, containsString("\"status\":\"FAILED\""));
+    assertThat(content, containsString("\"status\":\"SKIPPED\""));
+    assertThat(content, containsString("\"message\":\"missing version\""));
+    verify(codeSystemJobExecutionService).getFailedCodeSystemRuns(4);
+  }
+
+  @Test
+  void testGetCodeSystemJobFailuresUsesTheRequestedNumberOfRuns() throws Exception {
+    when(codeSystemJobExecutionService.getFailedCodeSystemRuns(6)).thenReturn(List.of());
+
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.get("/terminology/admin/code-system-job-failures")
+                .param("runs", "6")
+                .with(user(TEST_USR).roles("MADIE-ADMIN")))
+        .andExpect(status().isOk())
+        .andExpect(content().string("[]"));
+
+    verify(codeSystemJobExecutionService).getFailedCodeSystemRuns(6);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"0", "-1", "51"})
+  void testGetCodeSystemJobFailuresRejectsRunCountsOutsideTheSupportedRange(String runs)
+      throws Exception {
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.get("/terminology/admin/code-system-job-failures")
+                .param("runs", runs)
+                .with(user(TEST_USR).roles("MADIE-ADMIN")))
+        .andExpect(status().isBadRequest());
+
+    verify(codeSystemJobExecutionService, never()).getFailedCodeSystemRuns(anyInt());
+  }
+
+  @Test
+  void testGetCodeSystemJobFailuresForbiddenWithoutAdminRole() throws Exception {
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.get("/terminology/admin/code-system-job-failures")
                 .with(user(TEST_USR)))
         .andExpect(status().isForbidden());
 

@@ -1,6 +1,7 @@
 package gov.cms.madie.terminology.repositories;
 
 import gov.cms.madie.terminology.models.CodeSystemJobExecutionState;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.time.Instant;
@@ -18,4 +19,7 @@ public interface CodeSystemJobExecutionRepository
 
   Optional<CodeSystemJobExecutionState> findFirstByStatusInOrderByCompletedAtDesc(
       Collection<CodeSystemJobExecutionState.Status> statuses);
+
+  List<CodeSystemJobExecutionState> findByStatusInOrderByStartedAtDesc(
+      Collection<CodeSystemJobExecutionState.Status> statuses, Pageable pageable);
 }
