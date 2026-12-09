@@ -134,6 +134,7 @@ public class FhirTerminologyService {
                 .oid(StringUtils.substringAfterLast(url, "/"))
                 .url(url)
                 .version(StringUtils.trimToNull(valueSetParams.get(i).getVersion()))
+                .includeDraft(valueSetParams.get(i).getIncludeDraft())
                 .build());
       }
     }
@@ -352,7 +353,6 @@ public class FhirTerminologyService {
     if (valueSetsSearchCriteria == null) {
       return List.of();
     }
-    // QDM concepts come from the expansion, so it is always requested regardless of the flag
     List<ValueSet> fhirValueSets =
         getValueSets(valueSetsSearchCriteria.toBuilder().includeExpansion(true).build(), umlsUser);
 

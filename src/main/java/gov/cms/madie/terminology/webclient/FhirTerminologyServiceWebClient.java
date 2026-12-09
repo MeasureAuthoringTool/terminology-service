@@ -11,7 +11,6 @@ import gov.cms.madie.terminology.dto.ValueSetsSearchCriteria;
 import io.netty.channel.ChannelOption;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.hl7.fhir.r4.model.Bundle;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -34,8 +33,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Component
@@ -47,7 +44,6 @@ public class FhirTerminologyServiceWebClient {
   private final String manifestPath;
   private final String codeSystemPath;
   private final String codeLookupsUrl;
-  private final String defaultProfile;
   private final String searchValueSetEndpoint;
   private final FhirContext fhirContext;
 
@@ -56,7 +52,6 @@ public class FhirTerminologyServiceWebClient {
       @Value("${client.fhir-terminology-service.manifests-urn}") String manifestUrn,
       @Value("${client.fhir-terminology-service.code-system-urn}") String codeSystemUrn,
       @Value("${client.fhir-terminology-service.code-lookups}") String codeLookupsUrl,
-      @Value("${client.default_profile}") String defaultProfile,
       @Value("${client.search_value_set_endpoint}") String searchValueSetEndpoint,
       @Value("${client.fhir-terminology-service.pool.max-connections:50}") int maxConnections,
       @Value("${client.fhir-terminology-service.pool.pending-acquire-max-count:100}")
@@ -97,7 +92,6 @@ public class FhirTerminologyServiceWebClient {
     this.manifestPath = manifestUrn;
     this.codeSystemPath = codeSystemUrn;
     this.codeLookupsUrl = codeLookupsUrl;
-    this.defaultProfile = defaultProfile;
     this.searchValueSetEndpoint = searchValueSetEndpoint;
   }
 
@@ -160,45 +154,15 @@ public class FhirTerminologyServiceWebClient {
 
   public String getValueSetResourcesWithExpansion(
       String apiKey, ValueSetsSearchCriteria searchCriteria) {
-    return fetchBatchResourcesFromVsac(
-        getValueSetExpansionUris(searchCriteria), apiKey, "ValueSet");
+    List<String> expansionUris = TerminologyServiceUtil.buildValueSetExpansionUris(searchCriteria);
+    return fetchBatchResourcesFromVsac(expansionUris, apiKey, "ValueSet");
   }
 
   public String getValueSetResourcesWithoutExpansion(
       String apiKey, ValueSetsSearchCriteria searchCriteria) {
-    return fetchBatchResourcesFromVsac(getValueSetSearchUris(searchCriteria), apiKey, "ValueSet");
-  }
-
-  public List<String> getValueSetExpansionUris(ValueSetsSearchCriteria searchCriteria) {
-    String profile =
-        StringUtils.isNotBlank(searchCriteria.getProfile())
-            ? defaultProfile
-            : searchCriteria.getProfile();
-
-    return toDistinctUris(
-        searchCriteria,
-        valueSetParam ->
-            TerminologyServiceUtil.buildValueSetExpansionUri(
-                valueSetParam,
-                profile,
-                searchCriteria.getIncludeDraft(),
-                searchCriteria.getActiveOnly(),
-                searchCriteria.getManifestExpansion()));
-  }
-
-  public List<String> getValueSetSearchUris(ValueSetsSearchCriteria searchCriteria) {
-    return toDistinctUris(searchCriteria, TerminologyServiceUtil::buildValueSetSearchUri);
-  }
-
-  private List<String> toDistinctUris(
-      ValueSetsSearchCriteria searchCriteria,
-      Function<ValueSetsSearchCriteria.ValueSetParams, URI> uriBuilder) {
-    return searchCriteria.getValueSetParams().stream()
-        .map(uriBuilder)
-        .filter(Objects::nonNull)
-        .map(URI::toString)
-        .distinct()
-        .collect(Collectors.toList());
+    List<String> searchUris =
+        TerminologyServiceUtil.buildValueSetDefinitionSearchUris(searchCriteria);
+    return fetchBatchResourcesFromVsac(searchUris, apiKey, "ValueSet");
   }
 
   public String getCodeResource(String code, CodeSystem codeSystem, String apiKey) {

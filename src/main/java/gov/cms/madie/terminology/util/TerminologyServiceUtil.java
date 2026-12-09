@@ -4,7 +4,10 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -126,7 +129,8 @@ public class TerminologyServiceUtil {
    * Builds a relative URI that searches for a ValueSet definition without expansion, e.g.
    * /ValueSet?status=active,draft&url={url}. Paging does not apply here.
    */
-  public static URI buildValueSetSearchUri(ValueSetsSearchCriteria.ValueSetParams valueSetParams) {
+  public static URI buildValueSetDefinitionSearchUri(
+      ValueSetsSearchCriteria.ValueSetParams valueSetParams) {
     if (valueSetParams == null || StringUtils.isBlank(valueSetParams.getUrl())) {
       return null;
     }
@@ -136,16 +140,22 @@ public class TerminologyServiceUtil {
     return buildRelativeUri("/ValueSet", queryParams);
   }
 
+  public static List<String> buildValueSetDefinitionSearchUris(
+      ValueSetsSearchCriteria searchCriteria) {
+    return toDistinctUris(
+        searchCriteria.getValueSetParams(),
+        TerminologyServiceUtil::buildValueSetDefinitionSearchUri);
+  }
+
   /**
    * Builds a relative URI for the VSAC {@code $expand} operation using the ValueSet URL. {@code
-   * includeDraft} is optional and independent of {@code manifest} and {@code activeOnly}. A
-   * nonblank manifest URL takes precedence over {@code activeOnly}; they are never sent together.
-   * {@code version} is optional and sent when provided. {@code profile} is not sent.
+   * includeDraft} defaults to {@code true} when there is no manifest. With a manifest, it is
+   * included only when the individual ValueSet parameter explicitly enables it. A nonblank manifest
+   * URL takes precedence over {@code activeOnly}; they are never sent together. {@code version} is
+   * optional and sent when provided. {@code profile} is not sent.
    */
   public static URI buildValueSetExpansionUri(
       ValueSetsSearchCriteria.ValueSetParams valueSetParams,
-      String profile,
-      String includeDraft,
       String activeOnly,
       ManifestExpansion manifestExpansion) {
     if (valueSetParams == null || StringUtils.isBlank(valueSetParams.getUrl())) {
@@ -156,8 +166,11 @@ public class TerminologyServiceUtil {
     if (StringUtils.isNotBlank(valueSetParams.getVersion())) {
       queryParams.put("valueSetVersion", valueSetParams.getVersion());
     }
-    if (StringUtils.isNotBlank(includeDraft)) {
-      queryParams.put("includeDraft", includeDraft);
+
+    if (manifestExpansion == null) {
+      queryParams.put("includeDraft", "true");
+    } else if (Boolean.TRUE.equals(valueSetParams.getIncludeDraft())) {
+      queryParams.put("includeDraft", "true");
     }
 
     if (manifestExpansion != null && StringUtils.isNotBlank(manifestExpansion.getFullUrl())) {
@@ -165,6 +178,7 @@ public class TerminologyServiceUtil {
     } else if (StringUtils.isNotBlank(activeOnly)) {
       queryParams.put("activeOnly", activeOnly);
     }
+
     if (valueSetParams.getOffset() != null && valueSetParams.getOffset() >= 0) {
       queryParams.put("offset", String.valueOf(valueSetParams.getOffset()));
     }
@@ -172,6 +186,27 @@ public class TerminologyServiceUtil {
       queryParams.put("count", String.valueOf(valueSetParams.getCount()));
     }
     return buildRelativeUri("/ValueSet/$expand", queryParams);
+  }
+
+  public static List<String> buildValueSetExpansionUris(ValueSetsSearchCriteria searchCriteria) {
+    return toDistinctUris(
+        searchCriteria.getValueSetParams(),
+        valueSetParam ->
+            buildValueSetExpansionUri(
+                valueSetParam,
+                searchCriteria.getActiveOnly(),
+                searchCriteria.getManifestExpansion()));
+  }
+
+  private static List<String> toDistinctUris(
+      List<ValueSetsSearchCriteria.ValueSetParams> valueSetParams,
+      Function<ValueSetsSearchCriteria.ValueSetParams, URI> uriBuilder) {
+    return valueSetParams.stream()
+        .map(uriBuilder)
+        .filter(Objects::nonNull)
+        .map(URI::toString)
+        .distinct()
+        .collect(Collectors.toList());
   }
 
   // Encodes only characters that are invalid in a query value (e.g. "|"), so urls stay readable

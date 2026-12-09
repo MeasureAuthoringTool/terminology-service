@@ -29,7 +29,6 @@ import java.util.concurrent.TimeUnit;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -42,7 +41,6 @@ class FhirTerminologyServiceWebClientTest {
   private static final String MOCK_CODE_SYSTEM_URN = "/codeSystemUrn";
   private static final String MOCK_API_KEY = "test-api-key";
   private static final String MOCK_CODE_LOOKUP = "/CodeSystem/$lookup";
-  private static final String DEFAULT_PROFILE = "Most Recent Code System Versions in VSAC";
   public static MockWebServer mockBackEnd;
 
   @Mock FhirContext fhirContext;
@@ -64,7 +62,6 @@ class FhirTerminologyServiceWebClientTest {
     searchCriteria =
         ValueSetsSearchCriteria.builder()
             .profile(null)
-            .includeDraft(null)
             .activeOnly("false")
             .valueSetParams(
                 List.of(
@@ -85,7 +82,6 @@ class FhirTerminologyServiceWebClientTest {
             MOCK_MANIFEST_URN,
             MOCK_CODE_SYSTEM_URN,
             MOCK_CODE_LOOKUP,
-            DEFAULT_PROFILE,
             searchValueSetEndpoint,
             50,
             100,
@@ -119,7 +115,6 @@ class FhirTerminologyServiceWebClientTest {
                 "client.fhir-terminology-service.manifests-urn=/manifest",
                 "client.fhir-terminology-service.code-system-urn=/CodeSystem",
                 "client.fhir-terminology-service.code-lookups=/CodeSystem/$lookup",
-                "client.default_profile=test",
                 "client.search_value_set_endpoint=http://localhost/fhir/ValueSet");
     runner.run(context -> assertNull(context.getStartupFailure()));
     runner
@@ -163,7 +158,6 @@ class FhirTerminologyServiceWebClientTest {
               "/manifest",
               "",
               "",
-              DEFAULT_PROFILE,
               "",
               3,
               1,
@@ -238,7 +232,6 @@ class FhirTerminologyServiceWebClientTest {
             MOCK_MANIFEST_URN,
             MOCK_CODE_SYSTEM_URN,
             MOCK_CODE_LOOKUP,
-            DEFAULT_PROFILE,
             searchValueSetEndpoint,
             50,
             100,
@@ -270,7 +263,8 @@ class FhirTerminologyServiceWebClientTest {
     assertThat(
         recordedRequest.getBody().readUtf8(),
         containsString(
-            "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/test-vs-id&activeOnly=false"));
+            "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/test-vs-id"
+                + "&includeDraft=true&activeOnly=false"));
   }
 
   @Test
@@ -282,7 +276,7 @@ class FhirTerminologyServiceWebClientTest {
             .setBody(MOCK_RESPONSE_STRING)
             .addHeader("Content-Type", "application/fhir+json"));
     when(fhirContext.newJsonParser()).thenReturn(FhirContext.forR4().newJsonParser());
-    searchCriteria.setIncludeDraft("true");
+    searchCriteria.getValueSetParams().get(0).setIncludeDraft(true);
     String actualResponse =
         fhirTerminologyServiceWebClient.getValueSetResourcesWithExpansion(
             MOCK_API_KEY, searchCriteria);
@@ -335,7 +329,8 @@ class FhirTerminologyServiceWebClientTest {
     assertThat(
         recordedRequest.getBody().readUtf8(),
         containsString(
-            "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/test-vs-id&activeOnly=false"));
+            "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/test-vs-id"
+                + "&includeDraft=true&activeOnly=false"));
   }
 
   @Test
@@ -366,7 +361,6 @@ class FhirTerminologyServiceWebClientTest {
             MOCK_MANIFEST_URN,
             MOCK_CODE_SYSTEM_URN,
             MOCK_CODE_LOOKUP,
-            DEFAULT_PROFILE,
             searchValueSetEndpoint,
             50,
             100,
@@ -444,9 +438,16 @@ class FhirTerminologyServiceWebClientTest {
   }
 
   @Test
-  void testGetUrisForValueSetSearchObject() {
-    var criteria =
+  void getValueSetResourcesWithExpansionSendsDistinctUris() throws InterruptedException {
+    mockBackEnd.enqueue(
+        new MockResponse()
+            .setResponseCode(200)
+            .setBody(MOCK_RESPONSE_STRING)
+            .addHeader("Content-Type", "application/fhir+json"));
+    when(fhirContext.newJsonParser()).thenReturn(FhirContext.forR4().newJsonParser());
+    ValueSetsSearchCriteria criteria =
         searchCriteria.toBuilder()
+            .profile("profile-not-sent")
             .valueSetParams(
                 List.of(
                     ValueSetsSearchCriteria.ValueSetParams.builder()
@@ -457,75 +458,73 @@ class FhirTerminologyServiceWebClientTest {
                         .build(),
                     ValueSetsSearchCriteria.ValueSetParams.builder()
                         .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.7")
-                        .build()))
+                        .build(),
+                    ValueSetsSearchCriteria.ValueSetParams.builder().oid("no-url").build()))
             .build();
-    // duplicates should be removed and only 2 uris returned
-    List<String> uriList = fhirTerminologyServiceWebClient.getValueSetExpansionUris(criteria);
-    assertThat(uriList.size(), equalTo(2));
+
+    String response =
+        fhirTerminologyServiceWebClient.getValueSetResourcesWithExpansion(MOCK_API_KEY, criteria);
+
+    assertEquals(MOCK_RESPONSE_STRING, response);
+    String requestBody = mockBackEnd.takeRequest().getBody().readUtf8();
     assertThat(
-        uriList.get(0),
-        equalTo(
-            "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.6&activeOnly=false"));
+        requestBody,
+        containsString(
+            "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.6"
+                + "&includeDraft=true&activeOnly=false"));
     assertThat(
-        uriList.get(1),
-        equalTo(
-            "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.7&activeOnly=false"));
+        requestBody,
+        containsString(
+            "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.7"
+                + "&includeDraft=true&activeOnly=false"));
+    assertEquals(2, requestBody.split("\"method\":\"GET\"", -1).length - 1);
+    assertFalse(requestBody.contains("profile-not-sent"));
   }
 
   @Test
-  void getValueSetExpansionUrisKeepsDistinctUrlVersionCombinations() {
-    var criteria =
+  void getValueSetResourcesWithExpansionKeepsDistinctUrlVersionCombinations()
+      throws InterruptedException {
+    mockBackEnd.enqueue(
+        new MockResponse()
+            .setResponseCode(200)
+            .setBody(MOCK_RESPONSE_STRING)
+            .addHeader("Content-Type", "application/fhir+json"));
+    when(fhirContext.newJsonParser()).thenReturn(FhirContext.forR4().newJsonParser());
+    String url = "http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.6";
+    ValueSetsSearchCriteria criteria =
         searchCriteria.toBuilder()
             .valueSetParams(
                 List.of(
                     ValueSetsSearchCriteria.ValueSetParams.builder()
-                        .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.6")
+                        .url(url)
                         .version("20240101")
                         .build(),
                     ValueSetsSearchCriteria.ValueSetParams.builder()
-                        .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.6")
+                        .url(url)
                         .version("20240201")
                         .build(),
                     ValueSetsSearchCriteria.ValueSetParams.builder()
-                        .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.6")
+                        .url(url)
                         .version("20240201")
                         .build()))
             .build();
 
-    List<String> uriList = fhirTerminologyServiceWebClient.getValueSetExpansionUris(criteria);
+    fhirTerminologyServiceWebClient.getValueSetResourcesWithExpansion(MOCK_API_KEY, criteria);
 
-    assertThat(uriList.size(), equalTo(2));
+    String requestBody = mockBackEnd.takeRequest().getBody().readUtf8();
     assertThat(
-        uriList.get(0),
-        equalTo(
-            "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.6"
-                + "&valueSetVersion=20240101&activeOnly=false"));
+        requestBody,
+        containsString(
+            "/ValueSet/$expand?url="
+                + url
+                + "&valueSetVersion=20240101&includeDraft=true&activeOnly=false"));
     assertThat(
-        uriList.get(1),
-        equalTo(
-            "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.6"
-                + "&valueSetVersion=20240201&activeOnly=false"));
-  }
-
-  /* covers getValueSetExpansionUris() line 130:
-   * ? defaultProfile
-   */
-  @Test
-  void getValueSetExpansionUrisUsesDefaultProfileWhenProfileIsNotBlank() {
-    ValueSetsSearchCriteria criteria =
-        ValueSetsSearchCriteria.builder()
-            .profile("defaultProfile")
-            .includeDraft(null)
-            .activeOnly("false")
-            .manifestExpansion(new ManifestExpansion())
-            .valueSetParams(
-                List.of(
-                    ValueSetsSearchCriteria.ValueSetParams.builder()
-                        .url("http://cts.nlm.nih.gov/fhir/ValueSet/test-vs-id")
-                        .build()))
-            .build();
-    List<String> uris = fhirTerminologyServiceWebClient.getValueSetExpansionUris(criteria);
-    assertFalse(uris.get(0).contains("defaultProfile"));
+        requestBody,
+        containsString(
+            "/ValueSet/$expand?url="
+                + url
+                + "&valueSetVersion=20240201&includeDraft=true&activeOnly=false"));
+    assertEquals(2, requestBody.split("\"method\":\"GET\"", -1).length - 1);
   }
 
   @Test
@@ -538,8 +537,14 @@ class FhirTerminologyServiceWebClientTest {
     when(fhirContext.newJsonParser()).thenReturn(FhirContext.forR4().newJsonParser());
     testValueSetParams.setOffset(0);
     testValueSetParams.setCount(1000);
-    searchCriteria.setValueSetParams(List.of(testValueSetParams));
-    searchCriteria.setIncludeDraft("true");
+    searchCriteria.setValueSetParams(
+        List.of(
+            testValueSetParams,
+            testValueSetParams.toBuilder().build(),
+            ValueSetsSearchCriteria.ValueSetParams.builder()
+                .url("http://cts.nlm.nih.gov/fhir/ValueSet/another-vs-id")
+                .build(),
+            ValueSetsSearchCriteria.ValueSetParams.builder().oid("no-url").build()));
     searchCriteria.setManifestExpansion(
         ManifestExpansion.builder()
             .fullUrl("https://cts.nlm.nih.gov/fhir/Library/test-manifest-456")
@@ -556,40 +561,13 @@ class FhirTerminologyServiceWebClientTest {
         containsString(
             "\"url\":\"/ValueSet?status=active,draft"
                 + "&url=http://cts.nlm.nih.gov/fhir/ValueSet/test-vs-id\""));
-    assertFalse(requestBody.contains("$expand"), "ACTUAL BODY: " + requestBody);
-  }
-
-  @Test
-  void getValueSetSearchUrisReturnsDistinctSearchUris() {
-    var criteria =
-        searchCriteria.toBuilder()
-            .includeDraft("true")
-            .manifestExpansion(ManifestExpansion.builder().fullUrl("test-manifest").build())
-            .valueSetParams(
-                List.of(
-                    ValueSetsSearchCriteria.ValueSetParams.builder()
-                        .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.6")
-                        .build(),
-                    ValueSetsSearchCriteria.ValueSetParams.builder()
-                        .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.6")
-                        .build(),
-                    ValueSetsSearchCriteria.ValueSetParams.builder()
-                        .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.7")
-                        .offset(0)
-                        .count(1000)
-                        .build(),
-                    ValueSetsSearchCriteria.ValueSetParams.builder().oid("1.2.3.4.5.8").build()))
-            .build();
-
-    List<String> uris = fhirTerminologyServiceWebClient.getValueSetSearchUris(criteria);
-
     assertThat(
-        uris,
-        equalTo(
-            List.of(
-                "/ValueSet?status=active,draft&url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.6",
-                "/ValueSet?status=active,draft"
-                    + "&url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5.7")));
+        requestBody,
+        containsString(
+            "\"url\":\"/ValueSet?status=active,draft"
+                + "&url=http://cts.nlm.nih.gov/fhir/ValueSet/another-vs-id\""));
+    assertEquals(2, requestBody.split("\"method\":\"GET\"", -1).length - 1);
+    assertFalse(requestBody.contains("$expand"), "ACTUAL BODY: " + requestBody);
   }
 
   /* branch coverage for searchValueSets(), line 95:

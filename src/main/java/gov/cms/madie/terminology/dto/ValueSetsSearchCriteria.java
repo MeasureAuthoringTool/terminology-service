@@ -15,7 +15,6 @@ import java.util.List;
 public class ValueSetsSearchCriteria {
 
   private String profile;
-  private String includeDraft;
   private String activeOnly;
   private ManifestExpansion manifestExpansion;
   private List<ValueSetParams> valueSetParams;
@@ -32,5 +31,6 @@ public class ValueSetsSearchCriteria {
     private String release;
     private Integer count;
     private Integer offset;
+    private Boolean includeDraft;
   }
 }
