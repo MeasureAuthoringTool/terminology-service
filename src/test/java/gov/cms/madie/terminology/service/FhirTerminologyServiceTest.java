@@ -169,9 +169,9 @@ class FhirTerminologyServiceTest {
                 List.of(
                     ValueSetsSearchCriteria.ValueSetParams.builder()
                         .oid("2.16.840.1.113883.3.464.1003.113.11.1090")
+                        .includeDraft(false)
                         .build()))
             .profile("test-profile")
-            .includeDraft("false")
             .activeOnly("true")
             .manifestExpansion(
                 ManifestExpansion.builder()
@@ -220,9 +220,9 @@ class FhirTerminologyServiceTest {
                 List.of(
                     ValueSetsSearchCriteria.ValueSetParams.builder()
                         .oid("2.16.840.1.113883.3.464.1003.113.11.1090")
+                        .includeDraft(false)
                         .build()))
             .profile("test-profile")
-            .includeDraft("false")
             .activeOnly("false")
             .manifestExpansion(
                 ManifestExpansion.builder()
@@ -252,9 +252,9 @@ class FhirTerminologyServiceTest {
                 List.of(
                     ValueSetsSearchCriteria.ValueSetParams.builder()
                         .oid("2.16.840.1.113883.3.464.1003.113.11.1090")
+                        .includeDraft(false)
                         .build()))
             .profile("test-profile")
-            .includeDraft("false")
             .activeOnly("true")
             .manifestExpansion(
                 ManifestExpansion.builder()
@@ -385,7 +385,6 @@ class FhirTerminologyServiceTest {
     var valueSetsSearchCriteria =
         ValueSetsSearchCriteria.builder()
             .includeExpansion(false)
-            .includeDraft("true")
             .activeOnly("true")
             .manifestExpansion(
                 ManifestExpansion.builder()
@@ -395,11 +394,13 @@ class FhirTerminologyServiceTest {
                 List.of(
                     ValueSetsSearchCriteria.ValueSetParams.builder()
                         .url(" http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3 ")
+                        .includeDraft(true)
                         .build(),
                     ValueSetsSearchCriteria.ValueSetParams.builder()
                         .oid("1.2.3")
                         .offset(0)
                         .count(1000)
+                        .includeDraft(true)
                         .build(),
                     ValueSetsSearchCriteria.ValueSetParams.builder().oid("4.5.6").build(),
                     ValueSetsSearchCriteria.ValueSetParams.builder().oid(" ").build()))
@@ -421,6 +422,7 @@ class FhirTerminologyServiceTest {
             ValueSetsSearchCriteria.ValueSetParams.builder()
                 .oid("1.2.3")
                 .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3")
+                .includeDraft(true)
                 .build(),
             ValueSetsSearchCriteria.ValueSetParams.builder()
                 .oid("4.5.6")
@@ -634,7 +636,6 @@ class FhirTerminologyServiceTest {
             .build();
     ValueSetsSearchCriteria search =
         ValueSetsSearchCriteria.builder()
-            .includeDraft("true")
             .activeOnly("true")
             .manifestExpansion(manifestExpansion)
             .valueSetParams(
@@ -642,6 +643,7 @@ class FhirTerminologyServiceTest {
                     ValueSetsSearchCriteria.ValueSetParams.builder()
                         .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3")
                         .version("20240201")
+                        .includeDraft(true)
                         .build()))
             .build();
 
@@ -661,6 +663,7 @@ class FhirTerminologyServiceTest {
                 .version("20240201")
                 .offset(0)
                 .count(1000)
+                .includeDraft(true)
                 .build()),
         criteriaCaptor.getAllValues().get(0).getValueSetParams());
     ValueSetsSearchCriteria nextPageCriteria = criteriaCaptor.getAllValues().get(1);
@@ -672,9 +675,10 @@ class FhirTerminologyServiceTest {
                 .version("20240201")
                 .offset(1000)
                 .count(1000)
+                .includeDraft(true)
                 .build()),
         nextPageCriteria.getValueSetParams());
-    assertEquals("true", nextPageCriteria.getIncludeDraft());
+    assertEquals(true, nextPageCriteria.getValueSetParams().get(0).getIncludeDraft());
     assertEquals("true", nextPageCriteria.getActiveOnly());
     assertEquals(manifestExpansion, nextPageCriteria.getManifestExpansion());
   }

@@ -79,7 +79,7 @@ public class VsacService {
                     vsParam.getOid(),
                     umlsUser,
                     searchCriteria.getProfile(),
-                    searchCriteria.getIncludeDraft(),
+                    vsParam.getIncludeDraft() == null ? null : vsParam.getIncludeDraft().toString(),
                     vsParam.getRelease(),
                     null))
         .collect(Collectors.toList());

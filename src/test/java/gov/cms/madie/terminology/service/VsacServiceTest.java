@@ -116,6 +116,7 @@ class VsacServiceTest {
                 List.of(
                     ValueSetsSearchCriteria.ValueSetParams.builder()
                         .oid("2.16.840.1.113883.3.464.1003.101.12.1001")
+                        .includeDraft(true)
                         .build()))
             .build();
 
@@ -371,6 +372,10 @@ class VsacServiceTest {
 
     List<RetrieveMultipleValueSetsResponse> vsacValueSets =
         vsacService.getValueSets(valueSetsSearchCriteria, umlsUser);
+    ArgumentCaptor<String> includeDraftCaptor = ArgumentCaptor.forClass(String.class);
+    verify(terminologyServiceWebClient)
+        .getValueSet(any(), any(), any(), includeDraftCaptor.capture(), any(), any());
+    assertEquals("true", includeDraftCaptor.getValue());
 
     RetrieveMultipleValueSetsResponse.DescribedValueSet describedValueSet =
         vsacValueSets.get(0).getDescribedValueSet();
