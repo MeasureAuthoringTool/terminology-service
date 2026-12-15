@@ -6,7 +6,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.repository.MongoRepository;
-import org.springframework.data.mongodb.repository.Query;
 
 import java.util.List;
 import java.util.Optional;
@@ -21,18 +20,18 @@ public interface ValueSetExpansionRepository extends MongoRepository<MadieValueS
   Optional<MadieValueSet> findByUrlAndVersion(String url, String version);
 
   default Optional<MadieValueSet> findByUrlAndVersionOrNull(String url, String version) {
-    if (StringUtils.isEmpty(version)) {
-      return findFirstByUrlAndUnavailableFalse(
-          url, Sort.by(Sort.Order.by("version").with(Sort.Direction.DESC).nullsFirst()));
+    if (StringUtils.isBlank(version)) {
+      Sort sort = Sort.by(Sort.Order.desc("version").nullsFirst());
+      List<MadieValueSet> valueSets = findAllByUrl(url, sort);
+
+      return valueSets.stream()
+          .filter(vs -> !vs.isUnavailable())
+          .findFirst()
+          .or(() -> valueSets.stream().findFirst());
     }
+
     return findByUrlAndVersion(url, version);
   }
 
-  @Query(
-      "{ 'url': ?0, '$or': [ { 'unavailable': false }, { 'unavailable': { '$exists': false } } ] }")
-  List<MadieValueSet> findByUrlAndUnavailableFalseOrMissing(String url, Sort sort);
-
-  default Optional<MadieValueSet> findFirstByUrlAndUnavailableFalse(String url, Sort sort) {
-    return findByUrlAndUnavailableFalseOrMissing(url, sort).stream().findFirst();
-  }
+  List<MadieValueSet> findAllByUrl(String url, Sort version);
 }
