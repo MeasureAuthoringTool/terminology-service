@@ -146,7 +146,6 @@ class VsacFhirTerminologyControllerMvcTest {
     String valueSetsSearchCriteria =
         "{\n"
             + "    \"profile\": \"\",\n"
-            + "    \"includeDraft\": \"\",\n"
             + "    \"manifestExpansion\": {\n"
             + "        \"fullUrl\": \"https://cts.nlm.nih.gov/fhir/Library/ecqm-update-2022-05-05\",\n"
             + "        \"id\": \"ecqm-update-2022-05-05\"\n"
@@ -155,7 +154,8 @@ class VsacFhirTerminologyControllerMvcTest {
             + "        {\n"
             + "            \"oid\": \"2.16.840.1.113883.3.464.1003.113.11.1090\",\n"
             + "            \"release\": \"\",\n"
-            + "            \"version\": \"\"\n"
+            + "            \"version\": \"\",\n"
+            + "            \"includeDraft\": true\n"
             + "        }\n"
             + "    ]\n"
             + "}";
@@ -192,7 +192,6 @@ class VsacFhirTerminologyControllerMvcTest {
     String valueSetsSearchCriteria =
         "{\n"
             + "    \"profile\": \"\",\n"
-            + "    \"includeDraft\": \"\",\n"
             + "    \"manifestExpansion\": {\n"
             + "        \"fullUrl\": \"https://cts.nlm.nih.gov/fhir/Library/ecqm-update-2022-05-05\",\n"
             + "        \"id\": \"ecqm-update-2022-05-05\"\n"
@@ -201,7 +200,8 @@ class VsacFhirTerminologyControllerMvcTest {
             + "        {\n"
             + "            \"oid\": \"2.16.840.1.113883.3.464.1003.113.11.1090\",\n"
             + "            \"release\": \"\",\n"
-            + "            \"version\": \"\"\n"
+            + "            \"version\": \"\",\n"
+            + "            \"includeDraft\": false\n"
             + "        }\n"
             + "    ]\n"
             + "}";

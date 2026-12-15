@@ -1,6 +1,7 @@
 package gov.cms.madie.terminology.util;
 
 import java.net.URI;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -83,13 +84,10 @@ public class TerminologyServiceUtilTest {
             .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5")
             .offset(5)
             .build();
-    String profile = "test-profile";
-    String includeDraft = "true";
     String activeOnly = "false";
     ManifestExpansion manifestExpansion = null;
     URI uri =
-        TerminologyServiceUtil.buildValueSetExpansionUri(
-            params, profile, includeDraft, activeOnly, manifestExpansion);
+        TerminologyServiceUtil.buildValueSetExpansionUri(params, activeOnly, manifestExpansion);
     String uriStr = uri.toString();
     assertTrue(uriStr.contains("offset=5"), "ACTUAL URI: " + uriStr);
   }
@@ -101,13 +99,10 @@ public class TerminologyServiceUtilTest {
             .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5")
             .count(7)
             .build();
-    String profile = "test-profile";
-    String includeDraft = "true";
     String activeOnly = "false";
     ManifestExpansion manifestExpansion = null;
     URI uri =
-        TerminologyServiceUtil.buildValueSetExpansionUri(
-            params, profile, includeDraft, activeOnly, manifestExpansion);
+        TerminologyServiceUtil.buildValueSetExpansionUri(params, activeOnly, manifestExpansion);
     String uriStr = uri.toString();
     assertTrue(uriStr.contains("count=7"), "ACTUAL URI: " + uriStr);
   }
@@ -120,13 +115,10 @@ public class TerminologyServiceUtilTest {
             .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5")
             .offset(-1)
             .build();
-    String profile = "test-profile";
-    String includeDraft = "true";
     String activeOnly = "false";
     ManifestExpansion manifestExpansion = null;
     URI uriNeg =
-        TerminologyServiceUtil.buildValueSetExpansionUri(
-            paramsNeg, profile, includeDraft, activeOnly, manifestExpansion);
+        TerminologyServiceUtil.buildValueSetExpansionUri(paramsNeg, activeOnly, manifestExpansion);
     String uriStrNeg = uriNeg.toString();
     assertTrue(!uriStrNeg.contains("offset="), "ACTUAL URI: " + uriStrNeg);
 
@@ -136,8 +128,7 @@ public class TerminologyServiceUtilTest {
             .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5")
             .build();
     URI uriNull =
-        TerminologyServiceUtil.buildValueSetExpansionUri(
-            paramsNull, profile, includeDraft, activeOnly, manifestExpansion);
+        TerminologyServiceUtil.buildValueSetExpansionUri(paramsNull, activeOnly, manifestExpansion);
     String uriStrNull = uriNull.toString();
     assertTrue(!uriStrNull.contains("offset="), "ACTUAL URI: " + uriStrNull);
   }
@@ -151,13 +142,10 @@ public class TerminologyServiceUtilTest {
             .offset(0)
             .count(-1)
             .build();
-    String profile = "test-profile";
-    String includeDraft = "true";
     String activeOnly = "false";
     ManifestExpansion manifestExpansion = null;
     URI uriNeg =
-        TerminologyServiceUtil.buildValueSetExpansionUri(
-            paramsNeg, profile, includeDraft, activeOnly, manifestExpansion);
+        TerminologyServiceUtil.buildValueSetExpansionUri(paramsNeg, activeOnly, manifestExpansion);
     String uriStrNeg = uriNeg.toString();
     assertTrue(!uriStrNeg.contains("count="), "ACTUAL URI: " + uriStrNeg);
 
@@ -168,8 +156,7 @@ public class TerminologyServiceUtilTest {
             .offset(0)
             .build();
     URI uriNull =
-        TerminologyServiceUtil.buildValueSetExpansionUri(
-            paramsNull, profile, includeDraft, activeOnly, manifestExpansion);
+        TerminologyServiceUtil.buildValueSetExpansionUri(paramsNull, activeOnly, manifestExpansion);
     String uriStrNull = uriNull.toString();
     assertTrue(!uriStrNull.contains("count="), "ACTUAL URI: " + uriStrNull);
   }
@@ -188,25 +175,19 @@ public class TerminologyServiceUtilTest {
   void buildValueSetExpansionUriValueSetParamsNull() {
     // valueSetParams is null, should skip offset/count logic
     ManifestExpansion manifestExpansion = null;
-    String profile = "profile";
-    String includeDraft = "true";
     String activeOnly = "false";
     assertNull(
-        TerminologyServiceUtil.buildValueSetExpansionUri(
-            null, profile, includeDraft, activeOnly, manifestExpansion));
+        TerminologyServiceUtil.buildValueSetExpansionUri(null, activeOnly, manifestExpansion));
   }
 
   @Test
   void buildValueSetExpansionUriIfUrlIsMissing() {
     ManifestExpansion manifestExpansion = null;
-    String profile = "profile";
-    String includeDraft = "true";
     String activeOnly = "false";
     ValueSetsSearchCriteria.ValueSetParams params =
         ValueSetsSearchCriteria.ValueSetParams.builder().build();
     assertNull(
-        TerminologyServiceUtil.buildValueSetExpansionUri(
-            params, profile, includeDraft, activeOnly, manifestExpansion));
+        TerminologyServiceUtil.buildValueSetExpansionUri(params, activeOnly, manifestExpansion));
   }
 
   @Test
@@ -214,18 +195,16 @@ public class TerminologyServiceUtilTest {
     ValueSetsSearchCriteria.ValueSetParams params =
         ValueSetsSearchCriteria.ValueSetParams.builder()
             .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5")
+            .includeDraft(true)
             .build();
-    String profile = "test-profile";
-    String includeDraft = "true";
     String activeOnlyBlank = "";
     String activeOnlyNull = null;
     ManifestExpansion manifestExpansion = null;
     URI uriBlank =
         TerminologyServiceUtil.buildValueSetExpansionUri(
-            params, profile, includeDraft, activeOnlyBlank, manifestExpansion);
+            params, activeOnlyBlank, manifestExpansion);
     URI uriNull =
-        TerminologyServiceUtil.buildValueSetExpansionUri(
-            params, profile, includeDraft, activeOnlyNull, manifestExpansion);
+        TerminologyServiceUtil.buildValueSetExpansionUri(params, activeOnlyNull, manifestExpansion);
     String expected =
         "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5&includeDraft=true";
     assertEquals(expected, uriBlank.toString());
@@ -233,20 +212,57 @@ public class TerminologyServiceUtilTest {
   }
 
   @Test
-  void buildValueSetExpansionUriOnlySendsUrlWhenNoOtherParamIsSet() {
+  void buildValueSetExpansionUriIncludesDraftByDefaultWhenNoManifestIsSet() {
     ValueSetsSearchCriteria.ValueSetParams params =
         ValueSetsSearchCriteria.ValueSetParams.builder()
             .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5")
             .build();
-    String profile = "";
-    String includeDraft = "";
     String activeOnly = "";
     ManifestExpansion manifestExpansion = null;
     URI uri =
-        TerminologyServiceUtil.buildValueSetExpansionUri(
-            params, profile, includeDraft, activeOnly, manifestExpansion);
+        TerminologyServiceUtil.buildValueSetExpansionUri(params, activeOnly, manifestExpansion);
     assertEquals(
-        "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5", uri.toString());
+        "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5&includeDraft=true",
+        uri.toString());
+  }
+
+  @Test
+  void buildValueSetExpansionUriDefaultsToIncludeDraftWithoutManifestEvenWhenFalseProvided() {
+    ValueSetsSearchCriteria.ValueSetParams params =
+        ValueSetsSearchCriteria.ValueSetParams.builder()
+            .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5")
+            .includeDraft(false)
+            .build();
+    URI uri = TerminologyServiceUtil.buildValueSetExpansionUri(params, null, null);
+    assertEquals(
+        "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5&includeDraft=true",
+        uri.toString());
+  }
+
+  @Test
+  void buildValueSetExpansionUrisBuildsDistinctUrisFromCriteria() {
+    String url = "http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5";
+    ValueSetsSearchCriteria criteria =
+        ValueSetsSearchCriteria.builder()
+            .activeOnly("false")
+            .valueSetParams(
+                List.of(
+                    ValueSetsSearchCriteria.ValueSetParams.builder().url(url).build(),
+                    ValueSetsSearchCriteria.ValueSetParams.builder().url(url).build(),
+                    ValueSetsSearchCriteria.ValueSetParams.builder()
+                        .url(url)
+                        .version("20240101")
+                        .build(),
+                    ValueSetsSearchCriteria.ValueSetParams.builder().oid("no-url").build()))
+            .build();
+
+    assertEquals(
+        List.of(
+            "/ValueSet/$expand?url=" + url + "&includeDraft=true&activeOnly=false",
+            "/ValueSet/$expand?url="
+                + url
+                + "&valueSetVersion=20240101&includeDraft=true&activeOnly=false"),
+        TerminologyServiceUtil.buildValueSetExpansionUris(criteria));
   }
 
   @Test
@@ -256,15 +272,13 @@ public class TerminologyServiceUtilTest {
             .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5")
             .offset(0)
             .count(1000)
+            .includeDraft(true)
             .build();
-    String profile = "test-profile";
-    String includeDraft = "true";
     String activeOnly = "true";
     ManifestExpansion manifestExpansion =
         ManifestExpansion.builder().fullUrl("test-manifest").build();
     URI uri =
-        TerminologyServiceUtil.buildValueSetExpansionUri(
-            params, profile, includeDraft, activeOnly, manifestExpansion);
+        TerminologyServiceUtil.buildValueSetExpansionUri(params, activeOnly, manifestExpansion);
     assertEquals(
         "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5&includeDraft=true"
             + "&manifest=test-manifest&offset=0&count=1000",
@@ -276,18 +290,35 @@ public class TerminologyServiceUtilTest {
     ValueSetsSearchCriteria.ValueSetParams params =
         ValueSetsSearchCriteria.ValueSetParams.builder()
             .url("http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113762.1.4.1110.68")
+            .includeDraft(true)
             .build();
     ManifestExpansion manifestExpansion =
         ManifestExpansion.builder()
             .fullUrl("http://cts.nlm.nih.gov/fhir/Library/ecqm-update-2026-05-14")
             .build();
-    URI uri =
-        TerminologyServiceUtil.buildValueSetExpansionUri(
-            params, null, "true", "true", manifestExpansion);
+    URI uri = TerminologyServiceUtil.buildValueSetExpansionUri(params, "true", manifestExpansion);
     assertEquals(
         "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113762.1.4.1110.68"
             + "&includeDraft=true"
             + "&manifest=http://cts.nlm.nih.gov/fhir/Library/ecqm-update-2026-05-14",
+        uri.toString());
+  }
+
+  @Test
+  void buildValueSetExpansionUriOmitsIncludeDraftForManifestWhenValueSetDisablesIt() {
+    ValueSetsSearchCriteria.ValueSetParams params =
+        ValueSetsSearchCriteria.ValueSetParams.builder()
+            .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5")
+            .includeDraft(false)
+            .build();
+    ManifestExpansion manifestExpansion =
+        ManifestExpansion.builder()
+            .fullUrl("http://cts.nlm.nih.gov/fhir/Library/test-manifest")
+            .build();
+    URI uri = TerminologyServiceUtil.buildValueSetExpansionUri(params, "true", manifestExpansion);
+    assertEquals(
+        "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5"
+            + "&manifest=http://cts.nlm.nih.gov/fhir/Library/test-manifest",
         uri.toString());
   }
 
@@ -299,9 +330,7 @@ public class TerminologyServiceUtilTest {
             .build();
     ManifestExpansion manifestExpansion =
         ManifestExpansion.builder().fullUrl("http://cts.nlm.nih.gov/fhir/Library/a b|c").build();
-    URI uri =
-        TerminologyServiceUtil.buildValueSetExpansionUri(
-            params, null, null, null, manifestExpansion);
+    URI uri = TerminologyServiceUtil.buildValueSetExpansionUri(params, null, manifestExpansion);
     assertEquals(
         "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5"
             + "&manifest=http://cts.nlm.nih.gov/fhir/Library/a%20b%7Cc",
@@ -315,22 +344,22 @@ public class TerminologyServiceUtilTest {
             .url("http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5")
             .version("20240101")
             .build();
-    URI uri = TerminologyServiceUtil.buildValueSetExpansionUri(params, null, null, null, null);
+    URI uri = TerminologyServiceUtil.buildValueSetExpansionUri(params, null, null);
     assertEquals(
         "/ValueSet/$expand?url=http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5"
-            + "&valueSetVersion=20240101",
+            + "&valueSetVersion=20240101&includeDraft=true",
         uri.toString());
   }
 
   @Test
-  void buildValueSetSearchUriUsesUrlAndStatusWithoutPaging() {
+  void buildValueSetDefinitionSearchUriUsesUrlAndStatusWithoutPaging() {
     ValueSetsSearchCriteria.ValueSetParams params =
         ValueSetsSearchCriteria.ValueSetParams.builder()
             .url("http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113762.1.4.1110.68")
             .offset(0)
             .count(1000)
             .build();
-    URI uri = TerminologyServiceUtil.buildValueSetSearchUri(params);
+    URI uri = TerminologyServiceUtil.buildValueSetDefinitionSearchUri(params);
     assertEquals(
         "/ValueSet?status=active,draft"
             + "&url=http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113762.1.4.1110.68",
@@ -338,14 +367,31 @@ public class TerminologyServiceUtilTest {
   }
 
   @Test
-  void buildValueSetSearchUriReturnsNullWhenUrlIsMissing() {
-    assertNull(TerminologyServiceUtil.buildValueSetSearchUri(null));
+  void buildValueSetDefinitionSearchUriReturnsNullWhenUrlIsMissing() {
+    assertNull(TerminologyServiceUtil.buildValueSetDefinitionSearchUri(null));
     assertNull(
-        TerminologyServiceUtil.buildValueSetSearchUri(
+        TerminologyServiceUtil.buildValueSetDefinitionSearchUri(
             ValueSetsSearchCriteria.ValueSetParams.builder().oid("1.2.3.4.5").build()));
     assertNull(
-        TerminologyServiceUtil.buildValueSetSearchUri(
+        TerminologyServiceUtil.buildValueSetDefinitionSearchUri(
             ValueSetsSearchCriteria.ValueSetParams.builder().url(" ").build()));
+  }
+
+  @Test
+  void buildValueSetDefinitionSearchUrisBuildsDistinctUrisFromCriteria() {
+    String url = "http://cts.nlm.nih.gov/fhir/ValueSet/1.2.3.4.5";
+    ValueSetsSearchCriteria criteria =
+        ValueSetsSearchCriteria.builder()
+            .valueSetParams(
+                List.of(
+                    ValueSetsSearchCriteria.ValueSetParams.builder().url(url).build(),
+                    ValueSetsSearchCriteria.ValueSetParams.builder().url(url).build(),
+                    ValueSetsSearchCriteria.ValueSetParams.builder().oid("no-url").build()))
+            .build();
+
+    assertEquals(
+        List.of("/ValueSet?status=active,draft&url=" + url),
+        TerminologyServiceUtil.buildValueSetDefinitionSearchUris(criteria));
   }
 
   @ParameterizedTest
