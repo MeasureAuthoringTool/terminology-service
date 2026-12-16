@@ -873,7 +873,6 @@ class ValueSetExpansionServiceTest {
               "",
               "",
               "",
-              "",
               server.url("/fhir/ValueSet").toString(),
               50,
               100,
