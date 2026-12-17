@@ -62,6 +62,7 @@ class VsesValuesetScheduledJobTest {
   @Test
   void runWeeklyValuesetUpdateCallsServiceOnceAndLogsSuccess() {
     // given
+    when(valueSetExpansionService.tryAcquireValueSetUpdate()).thenReturn(true);
     when(valueSetExpansionService.updateValueSetDependencies())
         .thenReturn(CompletableFuture.completedFuture(3));
 
@@ -78,6 +79,7 @@ class VsesValuesetScheduledJobTest {
   @Test
   void runWeeklyValuesetUpdateLogsSynchronousFailureAndReturnsNormally() {
     // given
+    when(valueSetExpansionService.tryAcquireValueSetUpdate()).thenReturn(true);
     RuntimeException failure = new RuntimeException("update failed");
     when(valueSetExpansionService.updateValueSetDependencies()).thenThrow(failure);
 
@@ -94,6 +96,7 @@ class VsesValuesetScheduledJobTest {
   @Test
   void runWeeklyValuesetUpdateLogsAsynchronousFailure() {
     // given
+    when(valueSetExpansionService.tryAcquireValueSetUpdate()).thenReturn(true);
     RuntimeException failure = new RuntimeException("async update failed");
     when(valueSetExpansionService.updateValueSetDependencies())
         .thenReturn(CompletableFuture.failedFuture(failure));
@@ -105,6 +108,16 @@ class VsesValuesetScheduledJobTest {
     ILoggingEvent failureEvent = findLog("VSES_VALUESET_UPDATE_JOB_FAILURE");
     assertNotNull(failureEvent);
     assertNotNull(failureEvent.getThrowableProxy());
+  }
+
+  @Test
+  void runWeeklyValuesetUpdateSkipsWhenAnotherUpdateIsRunning() {
+    when(valueSetExpansionService.tryAcquireValueSetUpdate()).thenReturn(false);
+
+    scheduledJob.runWeeklyValuesetUpdate();
+
+    verify(valueSetExpansionService, times(0)).updateValueSetDependencies();
+    assertLogContains("VSES_VALUESET_UPDATE_JOB_SKIPPED");
   }
 
   @Test

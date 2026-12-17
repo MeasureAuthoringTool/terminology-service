@@ -22,6 +22,11 @@ public class VsesValuesetScheduledJob {
     log.info(
         "VSES_VALUESET_UPDATE_JOB_START - Weekly scheduled valueset update starting at {}", start);
 
+    if (!valueSetExpansionService.tryAcquireValueSetUpdate()) {
+      log.info("VSES_VALUESET_UPDATE_JOB_SKIPPED - A value set update is already in progress.");
+      return;
+    }
+
     try {
       CompletableFuture<Integer> update = valueSetExpansionService.updateValueSetDependencies();
       update.whenComplete(
@@ -41,6 +46,7 @@ public class VsesValuesetScheduledJob {
             }
           });
     } catch (Exception e) {
+      valueSetExpansionService.releaseValueSetUpdate();
       log.error(
           "VSES_VALUESET_UPDATE_JOB_FAILURE - Weekly valueset update failed in {}ms",
           Duration.between(start, Instant.now()).toMillis(),
