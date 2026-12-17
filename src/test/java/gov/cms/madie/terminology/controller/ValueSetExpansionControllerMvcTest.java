@@ -178,6 +178,7 @@ class ValueSetExpansionAdminControllerMvcTest {
 
   @Test
   void updateAllValueSetDependenciesSuccessfully() throws Exception {
+    when(valueSetExpansionService.tryAcquireValueSetUpdate()).thenReturn(true);
     when(valueSetExpansionService.updateValueSetDependencies())
         .thenReturn(CompletableFuture.completedFuture(0));
 
@@ -202,6 +203,7 @@ class ValueSetExpansionAdminControllerMvcTest {
 
   @Test
   void updateIgValueSetDependenciesSuccessfully() throws Exception {
+    when(valueSetExpansionService.tryAcquireValueSetUpdate()).thenReturn(true);
     doNothing()
         .when(valueSetExpansionService)
         .updateIgValueSetDependencies(anyString(), anyString());
@@ -228,6 +230,23 @@ class ValueSetExpansionAdminControllerMvcTest {
                         + IG_NAME
                         + " version "
                         + IG_VERSION)));
+  }
+
+  @Test
+  void updateValueSetDependenciesReturnsConflictWhenUpdateIsAlreadyRunning() throws Exception {
+    when(valueSetExpansionService.tryAcquireValueSetUpdate()).thenReturn(false);
+
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.get("/terminology/admin/implementation-guides/update-value-sets")
+                .with(user(TEST_USR).roles("MADIE-ADMIN"))
+                .with(csrf()))
+        .andExpect(status().isConflict());
+
+    verify(valueSetExpansionService, never()).updateValueSetDependencies();
+    verify(valueSetExpansionService, never())
+        .updateIgValueSetDependencies(anyString(), anyString());
+    verifyNoInteractions(adminAuditService);
   }
 
   @Test

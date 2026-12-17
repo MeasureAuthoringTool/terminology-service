@@ -34,6 +34,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 /** VSES */
@@ -51,6 +52,7 @@ public class ValueSetExpansionService {
   private final FhirContext fhirContext;
   private final FhirTerminologyServiceWebClient fhirTerminologyServiceWebClient; // VSAC client
   private final FhirTerminologyService fhirTerminologyService;
+  private final AtomicBoolean valueSetUpdateInProgress = new AtomicBoolean();
 
   @Value("${code-system-refresh-task.terminology-key}")
   String systemVsacApiKey;
@@ -82,49 +84,65 @@ public class ValueSetExpansionService {
         .collect(Collectors.toList());
   }
 
+  public boolean tryAcquireValueSetUpdate() {
+    return valueSetUpdateInProgress.compareAndSet(false, true);
+  }
+
+  public void releaseValueSetUpdate() {
+    valueSetUpdateInProgress.set(false);
+  }
+
   @Async
   public void updateIgValueSetDependencies(String igName, String version) {
-    List<MadieValueSet> madieValueSets =
-        implementationGuideManager.getValueSetDependencies(igName, version);
-    log.info(
-        "Found {} Value Set dependencies for IG {}, version {}.",
-        madieValueSets.size(),
-        igName,
-        version);
+    try {
+      List<MadieValueSet> madieValueSets =
+          implementationGuideManager.getValueSetDependencies(igName, version);
+      log.info(
+          "Found {} Value Set dependencies for IG {}, version {}.",
+          madieValueSets.size(),
+          igName,
+          version);
 
-    Instant now = Instant.now();
-    List<MadieValueSet> expandedValueSets = expandValueSets(madieValueSets);
+      Instant now = Instant.now();
+      List<MadieValueSet> expandedValueSets = expandValueSets(madieValueSets);
 
-    log.info(
-        "{} Value Set expansions retrieved for IG {}, version {}.",
-        expandedValueSets.size(),
-        igName,
-        version);
+      log.info(
+          "{} Value Set expansions retrieved for IG {}, version {}.",
+          expandedValueSets.size(),
+          igName,
+          version);
 
-    saveValueSetExpansions(expandedValueSets);
-    log.info(
-        "Update of {} Value Set expansions completed for IG {}, version {} in {} milliseconds.",
-        expandedValueSets.size(),
-        igName,
-        version,
-        Duration.between(now, Instant.now()).toMillis());
+      saveValueSetExpansions(expandedValueSets);
+      log.info(
+          "Update of {} Value Set expansions completed for IG {}, version {} in {} milliseconds.",
+          expandedValueSets.size(),
+          igName,
+          version,
+          Duration.between(now, Instant.now()).toMillis());
+    } finally {
+      releaseValueSetUpdate();
+    }
   }
 
   @Async
   public CompletableFuture<Integer> updateValueSetDependencies() {
-    List<MadieValueSet> madieValueSets = implementationGuideManager.getValueSetDependencies();
-    log.info("Found {} Value Set dependencies.", madieValueSets.size());
+    try {
+      List<MadieValueSet> madieValueSets = implementationGuideManager.getValueSetDependencies();
+      log.info("Found {} Value Set dependencies.", madieValueSets.size());
 
-    Instant now = Instant.now();
-    List<MadieValueSet> expandedValueSets = expandValueSets(madieValueSets);
+      Instant now = Instant.now();
+      List<MadieValueSet> expandedValueSets = expandValueSets(madieValueSets);
 
-    log.info("{} Value Set expansions retrieved.", expandedValueSets.size());
+      log.info("{} Value Set expansions retrieved.", expandedValueSets.size());
 
-    int savedValueSetCount = saveValueSetExpansions(expandedValueSets);
-    log.info(
-        "Update of all Value set expansions completed in {} milliseconds.",
-        Duration.between(now, Instant.now()).toMillis());
-    return CompletableFuture.completedFuture(savedValueSetCount);
+      int savedValueSetCount = saveValueSetExpansions(expandedValueSets);
+      log.info(
+          "Update of all Value set expansions completed in {} milliseconds.",
+          Duration.between(now, Instant.now()).toMillis());
+      return CompletableFuture.completedFuture(savedValueSetCount);
+    } finally {
+      releaseValueSetUpdate();
+    }
   }
 
   private int saveValueSetExpansions(List<MadieValueSet> madieValueSets) {

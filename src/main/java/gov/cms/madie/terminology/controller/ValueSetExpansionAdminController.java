@@ -63,13 +63,26 @@ public class ValueSetExpansionAdminController {
       @RequestParam(required = false) String ig,
       @RequestParam(required = false) String version,
       Principal principal) {
+    if (!vses.tryAcquireValueSetUpdate()) {
+      log.warn(
+          "Admin User [{}] request to update Value Set dependencies was rejected because an "
+              + "update is already in progress.",
+          principal.getName());
+      return ResponseEntity.status(HttpStatus.CONFLICT).build();
+    }
+
     if (StringUtils.isNotBlank(ig) && StringUtils.isNotBlank(version)) {
       log.info(
           "Admin User [{}] is updating Value Set dependencies for IG {} version {}.",
           principal.getName(),
           ig,
           version);
-      vses.updateIgValueSetDependencies(ig, version);
+      try {
+        vses.updateIgValueSetDependencies(ig, version);
+      } catch (RuntimeException e) {
+        vses.releaseValueSetUpdate();
+        throw e;
+      }
       adminAuditService.logAdminAction(
           principal,
           Action.UPDATE,
@@ -83,7 +96,12 @@ public class ValueSetExpansionAdminController {
     } else {
       log.info(
           "Admin User [{}] is updating Value Set dependencies for all IGs.", principal.getName());
-      vses.updateValueSetDependencies();
+      try {
+        vses.updateValueSetDependencies();
+      } catch (RuntimeException e) {
+        vses.releaseValueSetUpdate();
+        throw e;
+      }
       adminAuditService.logAdminAction(
           principal,
           Action.UPDATE,

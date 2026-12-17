@@ -174,6 +174,7 @@ class ValueSetExpansionAdminControllerTest {
   @Test
   void testUpdateValueSetDependenciesForAllIgsAudits() {
     when(principal.getName()).thenReturn(TEST_USER);
+    when(vses.tryAcquireValueSetUpdate()).thenReturn(true);
 
     ResponseEntity<Void> response = controller.updateValueSetDependencies(null, null, principal);
 
@@ -192,6 +193,7 @@ class ValueSetExpansionAdminControllerTest {
   @Test
   void testUpdateValueSetDependenciesForIgAudits() {
     when(principal.getName()).thenReturn(TEST_USER);
+    when(vses.tryAcquireValueSetUpdate()).thenReturn(true);
 
     ResponseEntity<Void> response =
         controller.updateValueSetDependencies("qicore", "6.0.0", principal);
@@ -206,6 +208,19 @@ class ValueSetExpansionAdminControllerTest {
                 ResourceType.VALUE_SET,
                 "Update VSES Data: started job to refresh value set expansions from TX.FHIR"
                     + " for implementation guide qicore version 6.0.0"));
+  }
+
+  @Test
+  void testUpdateValueSetDependenciesRejectsRequestWhenUpdateIsAlreadyRunning() {
+    when(principal.getName()).thenReturn(TEST_USER);
+    when(vses.tryAcquireValueSetUpdate()).thenReturn(false);
+
+    ResponseEntity<Void> response = controller.updateValueSetDependencies(null, null, principal);
+
+    assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+    verify(vses, never()).updateValueSetDependencies();
+    verify(vses, never()).updateIgValueSetDependencies(anyString(), anyString());
+    verifyNoInteractions(adminAuditService);
   }
 
   @Test
