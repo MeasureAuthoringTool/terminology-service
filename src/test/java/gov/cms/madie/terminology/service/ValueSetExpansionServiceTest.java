@@ -88,6 +88,30 @@ class ValueSetExpansionServiceTest {
   private MadieValueSet madieValueSet;
   private IParser realParser;
 
+  @Test
+  void valueSetUpdateLockAllowsOnlyOneUpdateAndReleasesAfterCompletion() {
+    assertTrue(valueSetExpansionService.tryAcquireValueSetUpdate());
+    assertFalse(valueSetExpansionService.tryAcquireValueSetUpdate());
+
+    when(implementationGuideManager.getValueSetDependencies()).thenReturn(Collections.emptyList());
+    valueSetExpansionService.updateValueSetDependencies().join();
+
+    assertTrue(valueSetExpansionService.tryAcquireValueSetUpdate());
+  }
+
+  @Test
+  void valueSetUpdateLockReleasesWhenIgUpdateFails() {
+    assertTrue(valueSetExpansionService.tryAcquireValueSetUpdate());
+    when(implementationGuideManager.getValueSetDependencies(IG_NAME, IG_VERSION))
+        .thenThrow(new RuntimeException("failed to load dependencies"));
+
+    assertThrows(
+        RuntimeException.class,
+        () -> valueSetExpansionService.updateIgValueSetDependencies(IG_NAME, IG_VERSION));
+
+    assertTrue(valueSetExpansionService.tryAcquireValueSetUpdate());
+  }
+
   /** Minimal FHIR ValueSet JSON for TxFHIR parsing tests. * */
   private static final String MOCK_VALUE_SET_JSON =
       """
