@@ -27,7 +27,7 @@ public class TerminologyServiceUtil {
   private static final Pattern VSAC_VALUE_SET_URL_PATTERN =
       Pattern.compile(Pattern.quote(VSAC_VALUE_SET_URL_PREFIX) + "[0-2](\\.(0|[1-9]\\d*))+");
   // Statuses accepted when fetching a ValueSet definition (draft | active | retired | unknown)
-  private static final String VALUE_SET_DEFINITION_STATUSES = "active,draft";
+  private static final String VALUE_SET_DEFINITION_STATUSES = "active,draft,retired";
 
   public static URI buildRetrieveMultipleValueSetsUri(
       String baseUrl,
@@ -127,7 +127,7 @@ public class TerminologyServiceUtil {
 
   /**
    * Builds a relative URI that searches for a ValueSet definition without expansion, e.g.
-   * /ValueSet?status=active,draft&url={url}. Paging does not apply here.
+   * /ValueSet?status=active,draft,retired&url={url}. Paging does not apply here.
    */
   public static URI buildValueSetDefinitionSearchUri(
       ValueSetsSearchCriteria.ValueSetParams valueSetParams) {

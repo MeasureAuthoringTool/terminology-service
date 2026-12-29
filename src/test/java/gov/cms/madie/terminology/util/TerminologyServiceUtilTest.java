@@ -361,7 +361,7 @@ public class TerminologyServiceUtilTest {
             .build();
     URI uri = TerminologyServiceUtil.buildValueSetDefinitionSearchUri(params);
     assertEquals(
-        "/ValueSet?status=active,draft"
+        "/ValueSet?status=active,draft,retired"
             + "&url=http://cts.nlm.nih.gov/fhir/ValueSet/2.16.840.1.113762.1.4.1110.68",
         uri.toString());
   }
@@ -390,7 +390,7 @@ public class TerminologyServiceUtilTest {
             .build();
 
     assertEquals(
-        List.of("/ValueSet?status=active,draft&url=" + url),
+        List.of("/ValueSet?status=active,draft,retired&url=" + url),
         TerminologyServiceUtil.buildValueSetDefinitionSearchUris(criteria));
   }
 

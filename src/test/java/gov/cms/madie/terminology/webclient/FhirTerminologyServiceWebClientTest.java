@@ -559,12 +559,12 @@ class FhirTerminologyServiceWebClientTest {
     assertThat(
         requestBody,
         containsString(
-            "\"url\":\"/ValueSet?status=active,draft"
+            "\"url\":\"/ValueSet?status=active,draft,retired"
                 + "&url=http://cts.nlm.nih.gov/fhir/ValueSet/test-vs-id\""));
     assertThat(
         requestBody,
         containsString(
-            "\"url\":\"/ValueSet?status=active,draft"
+            "\"url\":\"/ValueSet?status=active,draft,retired"
                 + "&url=http://cts.nlm.nih.gov/fhir/ValueSet/another-vs-id\""));
     assertEquals(2, requestBody.split("\"method\":\"GET\"", -1).length - 1);
     assertFalse(requestBody.contains("$expand"), "ACTUAL BODY: " + requestBody);
