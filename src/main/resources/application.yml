@@ -27,11 +27,6 @@ management:
     cache-inspection:
       enabled: true
 
-okta:
-  oauth2:
-    issuer: ${OKTA_ISSUER:https://dev-madie.okta.com/oauth2/default}
-    audience: ${OKTA_AUDIENCE:api://default}
-
 code-system-refresh-task:
   terminology-key: ${VSAC_API_KEY:defaultvaluetopreventillegalappstate}
   code-system-cron-date-time:  ${CS_REFRESH_TIME:@midnight}
@@ -65,15 +60,21 @@ client:
     code-lookups: /CodeSystem/$lookup
 
 spring:
+  codec:
+    max-in-memory-size: 24MB
   jackson:
     deserialization:
       fail-on-null-for-primitives: false
-  session:
-    store-type: none
-  codec:
-    max-in-memory-size: 24MB
   mongodb:
     uri: ${MONGO_URI:mongodb://${DBUSER:root}:${DBPASS:E5press0}@localhost:27017/terminology}?authSource=admin&maxPoolSize=50&connectTimeoutMS=2000&serverSelectionTimeoutMS=2000
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OKTA_ISSUER:https://dev-madie.okta.com/oauth2/default}
+          audiences: ${OKTA_AUDIENCE:api://default}
+  session:
+    store-type: none
 
 mongock:
   migration-scan-package:

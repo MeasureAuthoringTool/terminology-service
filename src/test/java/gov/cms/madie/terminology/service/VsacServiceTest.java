@@ -1,6 +1,5 @@
 package gov.cms.madie.terminology.service;
 
-import com.okta.commons.lang.Collections;
 import generated.vsac.nlm.nih.gov.RetrieveMultipleValueSetsResponse;
 import gov.cms.madie.models.cql.terminology.CqlCode;
 import gov.cms.madie.models.cql.terminology.VsacCode;
@@ -165,6 +164,7 @@ class VsacServiceTest {
 
   @Test
   void testCodeSystemNotFoundFromVsac() {
+    //given
     when(codeSystemRepository.findByFullUrlAndIsLatestVersion(anyString(), eq(true)))
         .thenReturn(Optional.ofNullable(codeSystems.get(0)));
     vsacCode.setStatus("error");
@@ -173,16 +173,21 @@ class VsacServiceTest {
     vsacErrorResultSet.setErrCode("800");
     vsacErrorResultSet.setErrDesc("CodeSystem not found");
     VsacCode.VsacError vsacError = new VsacCode.VsacError();
-    vsacError.setResultSet((Collections.toList(vsacErrorResultSet)));
+    vsacError.setResultSet(List.of(vsacErrorResultSet));
     vsacCode.setErrors(vsacError);
     when(terminologyServiceWebClient.getCode(anyString(), anyString())).thenReturn(vsacCode);
+
+    //when
     List<CqlCode> result = vsacService.validateCodes(cqlCodes, TEST_HARP_ID, FHIR_MODEL);
+
+    //then
     assertFalse(result.get(0).getCodeSystem().isValid());
     assertEquals("CodeSystem not found", result.get(0).getCodeSystem().getErrorMessage());
   }
 
   @Test
   void testCodeSystemVersionNotFoundFromVsac() {
+    //given
     when(codeSystemRepository.findByFullUrlAndIsLatestVersion(anyString(), eq(true)))
         .thenReturn(Optional.ofNullable(codeSystems.get(0)));
     vsacCode.setStatus("error");
@@ -191,16 +196,21 @@ class VsacServiceTest {
     vsacErrorResultSet.setErrCode("801");
     vsacErrorResultSet.setErrDesc("CodeSystem version not found");
     VsacCode.VsacError vsacError = new VsacCode.VsacError();
-    vsacError.setResultSet((Collections.toList(vsacErrorResultSet)));
+    vsacError.setResultSet(List.of(vsacErrorResultSet));
     vsacCode.setErrors(vsacError);
     when(terminologyServiceWebClient.getCode(anyString(), anyString())).thenReturn(vsacCode);
+
+    //when
     List<CqlCode> result = vsacService.validateCodes(cqlCodes, TEST_HARP_ID, FHIR_MODEL);
+
+    //then
     assertFalse(result.get(0).getCodeSystem().isValid());
     assertEquals("CodeSystem version not found", result.get(0).getCodeSystem().getErrorMessage());
   }
 
   @Test
   void testCodeNotFoundFromVsac() {
+    //given
     when(codeSystemRepository.findByFullUrlAndIsLatestVersion(anyString(), eq(true)))
         .thenReturn(Optional.ofNullable(codeSystems.get(0)));
     vsacCode.setStatus("error");
@@ -209,10 +219,14 @@ class VsacServiceTest {
     vsacErrorResultSet.setErrCode("802");
     vsacErrorResultSet.setErrDesc("Code not found");
     VsacCode.VsacError vsacError = new VsacCode.VsacError();
-    vsacError.setResultSet((Collections.toList(vsacErrorResultSet)));
+    vsacError.setResultSet(List.of(vsacErrorResultSet));
     vsacCode.setErrors(vsacError);
     when(terminologyServiceWebClient.getCode(anyString(), anyString())).thenReturn(vsacCode);
+
+    //when
     List<CqlCode> result = vsacService.validateCodes(cqlCodes, TEST_HARP_ID, FHIR_MODEL);
+
+    //then
     assertFalse(result.get(0).isValid());
     assertEquals("Code not found", result.get(0).getErrorMessage());
   }
