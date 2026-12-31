@@ -4,7 +4,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.1.4</version>
+    <version>4.2.1</version>
     <relativePath></relativePath>
     <!-- lookup parent from repository -->
   </parent>
@@ -30,7 +30,6 @@
     <mvn.checkstyle.version>3.1.2</mvn.checkstyle.version>
     <mvnreports.version>3.2.2</mvnreports.version>
     <mvnsite.version>3.11.0</mvnsite.version>
-    <okta.springboot.starter.version>3.1.0</okta.springboot.starter.version>
     <puppycrawl.checkstyle.version>10.1</puppycrawl.checkstyle.version>
   </properties>
 
@@ -49,7 +48,7 @@
         <artifactId>jackson-databind</artifactId>
         <version>3.1.10</version>
       </dependency>
-      <!-- Override transitive Jackson 2 version used by okta and hapi-fhir to resolve critical sec vuln-->
+      <!-- Override transitive Jackson 2 version used by HAPI FHIR to resolve critical sec vuln-->
       <dependency>
         <groupId>com.fasterxml.jackson.core</groupId>
         <artifactId>jackson-databind</artifactId>
@@ -100,17 +99,6 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-validation</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>com.okta.spring</groupId>
-      <artifactId>okta-spring-boot-starter</artifactId>
-      <version>${okta.springboot.starter.version}</version>
-      <exclusions>
-        <exclusion>
-          <groupId>org.springframework.security</groupId>
-          <artifactId>spring-security-web</artifactId>
-        </exclusion>
-      </exclusions>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
